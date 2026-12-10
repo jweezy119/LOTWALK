@@ -29,6 +29,7 @@ from .models import (
     InquiryResult,
     Stage,
 )
+from .webhook import deliver
 
 log = logging.getLogger("lotwalk")
 
@@ -39,7 +40,15 @@ def run_batch(urls: list[str], cfg: Config) -> list[InquiryResult]:
         browser = launch(playwright, cfg)
         try:
             for url in urls:
-                results.append(run_one(browser, url, cfg))
+                result = run_one(browser, url, cfg)
+                deliver(result, cfg)
+                if result.webhook_status:
+                    log.info(
+                        "webhook %s %s",
+                        result.webhook_status,
+                        result.webhook_error,
+                    )
+                results.append(result)
         finally:
             browser.close()
     return results

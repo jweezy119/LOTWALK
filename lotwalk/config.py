@@ -23,6 +23,7 @@ class Config:
     max_attempts: int = 3
     screenshot_dir: Path = Path("runs")
     keep_html: bool = False
+    webhook_url: str = ""
 
     # Test lead data (all fictitious / reserved for testing)
     full_name: str = "Test Lead"

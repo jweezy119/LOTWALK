@@ -14,9 +14,13 @@ Each variant mimics a different real-world pattern:
 
 from __future__ import annotations
 
+import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+
+# Leads received by the mock CRM webhook endpoint (used by tests).
+LEADS: list[dict] = []
 
 
 def _page(title: str, body: str) -> str:
@@ -159,6 +163,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(302)
         self.send_header("Location", location)
         self.end_headers()
+
+    def _send_json(self, payload: dict, status: int = 200) -> None:
+        data = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     # -- GET -------------------------------------------------------------
     def do_GET(self):  # noqa: N802
@@ -340,7 +352,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or 0)
-        self.rfile.read(length)
+        body = self.rfile.read(length)
+        if path == "/crm/leads":
+            try:
+                lead = json.loads(body or b"{}")
+            except json.JSONDecodeError:
+                lead = {"raw": body.decode("utf-8", "replace")}
+            LEADS.append(lead)
+            return self._send_json({"id": f"CRM-{len(LEADS)}", "ok": True}, status=201)
         if path in {"/v1/inquiry", "/v4/inquiry", "/v6/inquiry", "/v7/inquiry"}:
             brand = path.split("/")[1]
             return self._redirect(f"/{brand}/thank-you")

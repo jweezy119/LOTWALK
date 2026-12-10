@@ -4,3 +4,6 @@ __pycache__/
 runs/
 *.egg-info/
 .pytest_cache/
+*.db
+*.db-wal
+*.db-shm

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import threading
 import time
 import urllib.request
@@ -11,6 +13,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+# Keep test runs out of the repository's lotwalk.db.
+os.environ.setdefault("LOTWALK_DB", str(Path(tempfile.mkdtemp()) / "lotwalk-test.db"))
 
 import uvicorn  # noqa: E402
 
@@ -58,7 +63,18 @@ def main() -> int:
         assert state["results"], "job returned no results"
         result = state["results"][0]
         assert result["status"] == "SUCCESS", f"result was {result['status']}: {result['error']}"
-        print(f"web check passed: {result['status']} - {result['confirmation']}")
+
+        _, body = request("/api/history")
+        history = json.loads(body)["jobs"]
+        assert history and history[0]["id"] == job_id, "job missing from history"
+        _, body = request("/api/stats")
+        stats = json.loads(body)
+        assert stats["confirmed"] >= 1, f"unexpected stats: {stats}"
+
+        print(
+            f"web check passed: {result['status']} - {result['confirmation']} "
+            f"(history={len(history)}, confirmed={stats['confirmed']})"
+        )
         return 0
     finally:
         server.should_exit = True

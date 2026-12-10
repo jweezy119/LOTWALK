@@ -39,7 +39,7 @@
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
   .panel h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
   label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
-  textarea, input[type=number] {
+  textarea, input[type=number], input[type=text], input[type=url] {
     width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px;
     font: 13px/1.45 var(--mono); background: #fbfcfd; color: var(--ink);
   }
@@ -90,6 +90,15 @@
   details li { margin: 2px 0; }
   .empty { color: var(--muted); font-size: 13px; padding: 14px 0; }
   .shot { margin-top: 8px; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  .history { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
+  .history-item {
+    width: 100%; margin: 0; text-align: left; background: #fbfcfd; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 3px; font: inherit; font-weight: 400;
+  }
+  .history-item:hover:not(:disabled) { background: #f2f6ff; border-color: var(--accent); }
+  .history-url { font: 12px var(--mono); word-break: break-all; }
+  .history-meta { color: var(--muted); font-size: 11px; }
 </style>
 </head>
 <body>
@@ -110,8 +119,13 @@
       <label for="timeout">Timeout (seconds)</label>
       <input type="number" id="timeout" value="45" min="10" max="120">
     </div>
+    <label for="webhook">CRM webhook (optional)</label>
+    <input type="text" id="webhook" placeholder="https://crm.example.com/leads">
     <button id="run">Run LOTWALK</button>
     <p class="hint">Runs headless in the background. Up to 10 URLs per run; jobs are processed one at a time.</p>
+
+    <h2 style="margin-top:22px">Recent runs</h2>
+    <div id="history" class="history"><div class="empty">No runs yet.</div></div>
   </section>
 
   <section class="panel">
@@ -120,6 +134,7 @@
       <span id="badge" class="badge">idle</span>
       <span id="elapsed" class="elapsed"></span>
       <span id="summary" class="summary"></span>
+      <span id="stats" class="summary"></span>
     </div>
     <div id="log" class="log">Waiting for a run...</div>
     <div id="results" class="results"></div>
@@ -128,9 +143,10 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const urlsEl = $("urls"), dryEl = $("dry-run"), timeoutEl = $("timeout");
+const urlsEl = $("urls"), dryEl = $("dry-run"), timeoutEl = $("timeout"), webhookEl = $("webhook");
 const runBtn = $("run"), badgeEl = $("badge"), elapsedEl = $("elapsed");
 const summaryEl = $("summary"), logEl = $("log"), resultsEl = $("results");
+const historyEl = $("history"), statsEl = $("stats");
 
 let jobId = null;
 let ticker = null;
@@ -169,6 +185,7 @@ async function startRun() {
         urls,
         dry_run: dryEl.checked,
         timeout: Number(timeoutEl.value) || 45,
+        webhook: webhookEl.value.trim(),
       }),
     });
     if (!response.ok) {
@@ -221,6 +238,7 @@ function finishRun(job) {
   summaryEl.textContent = job.dry_run
     ? ok + "/" + job.results.length + " form-ready (nothing submitted)"
     : ok + "/" + job.results.length + " confirmed";
+  refreshSidebar();
 }
 
 function failRun(error) {
@@ -256,6 +274,10 @@ function renderResults(job) {
       "</div>" +
       (result.confirmation ? "<div class='msg'>" + escapeHtml(result.confirmation) + "</div>" : "") +
       (result.error ? "<div class='msg error'>" + escapeHtml(result.error) + "</div>" : "") +
+      (result.webhook_status
+        ? "<div class='msg'>webhook: " + escapeHtml(result.webhook_status) +
+          (result.webhook_error ? " (" + escapeHtml(result.webhook_error) + ")" : "") + "</div>"
+        : "") +
       (result.final_url ? "<div class='final'>final: " + escapeHtml(result.final_url) + "</div>" : "") +
       (stages ? "<details><summary>stages</summary><ul>" + stages + "</ul></details>" : "") +
       shot +
@@ -263,10 +285,69 @@ function renderResults(job) {
   }).join("");
 }
 
+async function refreshSidebar() {
+  try {
+    const [historyResponse, statsResponse] = await Promise.all([
+      fetch("/api/history"),
+      fetch("/api/stats"),
+    ]);
+    const history = await historyResponse.json();
+    const stats = await statsResponse.json();
+    renderHistory(history.jobs || []);
+    statsEl.textContent = stats.results
+      ? "Lifetime: " + stats.confirmed + "/" + stats.results + " confirmed (" +
+        Math.round((stats.confirmed_rate || 0) * 100) + "%)"
+      : "";
+  } catch (error) {
+    // Sidebar is best-effort; the run itself still works.
+  }
+}
+
+function renderHistory(jobs) {
+  if (!jobs.length) {
+    historyEl.innerHTML = "<div class='empty'>No runs yet.</div>";
+    return;
+  }
+  historyEl.innerHTML = jobs.map((job) => {
+    const when = new Date(job.created_at * 1000).toLocaleString();
+    const first = (job.urls && job.urls[0]) || "";
+    const more = job.urls && job.urls.length > 1 ? " +" + (job.urls.length - 1) : "";
+    return "<button class='history-item' data-id='" + escapeHtml(job.id) + "'>" +
+      "<span class='badge " + escapeHtml(job.status) + "'>" + escapeHtml(job.status) + "</span>" +
+      "<span class='history-url'>" + escapeHtml(first) + escapeHtml(more) + "</span>" +
+      "<span class='history-meta'>" + job.success_count + "/" + job.result_count +
+        " confirmed - " + escapeHtml(when) + "</span>" +
+    "</button>";
+  }).join("");
+}
+
+async function loadJob(id) {
+  try {
+    const response = await fetch("/api/jobs/" + id);
+    if (!response.ok) return;
+    const job = await response.json();
+    jobId = null;
+    clearInterval(ticker);
+    badgeEl.textContent = job.status;
+    badgeEl.className = "badge " + (job.status === "running" || job.status === "queued" ? "running" : job.status);
+    summaryEl.textContent = "";
+    elapsedEl.textContent = duration(job);
+    render(job);
+  } catch (error) {
+    // Ignore - history is read-only convenience.
+  }
+}
+
+historyEl.addEventListener("click", (event) => {
+  const item = event.target.closest(".history-item");
+  if (item) loadJob(item.dataset.id);
+});
+
 runBtn.addEventListener("click", startRun);
 urlsEl.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key === "Enter") startRun();
 });
+refreshSidebar();
 </script>
 </body>
 </html>

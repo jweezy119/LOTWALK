@@ -32,6 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--email", default="testlead@example.com", help="Test lead email")
     parser.add_argument("--phone", default="3125550100", help="Test lead phone")
     parser.add_argument("--name", default="Test Lead", help="Test lead full name")
+    parser.add_argument(
+        "--webhook",
+        default="",
+        help="POST confirmed leads as JSON to this CRM webhook URL",
+    )
     parser.add_argument("--quiet", action="store_true", help="Only print the final summary")
     return parser
 
@@ -64,6 +69,9 @@ def _print_result(result) -> None:
         print(f"       confirmed: {result.confirmation}")
     if result.error:
         print(f"       error: {result.error}")
+    if result.webhook_status:
+        detail = f" ({result.webhook_error})" if result.webhook_error else ""
+        print(f"       webhook: {result.webhook_status}{detail}")
     for stage in result.stages:
         flag = "ok" if stage.ok else "!!"
         print(f"       {flag} {stage.name}: {stage.detail or stage.url}")
@@ -94,6 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         screenshot_dir=Path(args.screenshot_dir),
         keep_html=args.keep_html,
+        webhook_url=args.webhook,
         email=args.email,
         phone=args.phone,
         full_name=full_name,

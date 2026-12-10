@@ -23,12 +23,14 @@ from pydantic import BaseModel
 
 from .config import Config
 from .runner import run_batch
+from .store import Store
 
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_HTML = BASE_DIR / "web" / "index.html"
 RUNS_DIR = Path.cwd() / "runs"
 
 app = FastAPI(title="LOTWALK", version="1.0.0")
+STORE = Store()
 
 
 # ---------------------------------------------------------------------------
@@ -41,6 +43,7 @@ class Job:
     urls: list[str]
     dry_run: bool
     timeout: int
+    webhook: str = ""
     status: str = "queued"  # queued | running | done | error
     created_at: float = field(default_factory=time.time)
     started_at: float | None = None
@@ -80,6 +83,7 @@ def _serialize(job: Job) -> dict:
         "urls": job.urls,
         "dry_run": job.dry_run,
         "timeout": job.timeout,
+        "webhook": job.webhook,
         "status": job.status,
         "created_at": job.created_at,
         "started_at": job.started_at,
@@ -90,6 +94,12 @@ def _serialize(job: Job) -> dict:
     }
 
 
+def _persist(job: Job) -> None:
+    with LOCK:
+        snapshot = _serialize(job)
+    STORE.upsert_job(snapshot)
+
+
 def _run_job(job_id: str) -> None:
     with LOCK:
         job = JOBS.get(job_id)
@@ -97,6 +107,7 @@ def _run_job(job_id: str) -> None:
             return
         job.status = "running"
         job.started_at = time.time()
+    _persist(job)
 
     handler = _JobLogHandler(job)
     logger = logging.getLogger("lotwalk")
@@ -108,11 +119,14 @@ def _run_job(job_id: str) -> None:
             nav_timeout_ms=min(job.timeout * 1000, 45_000),
             dry_run=job.dry_run,
             screenshot_dir=RUNS_DIR,
+            webhook_url=job.webhook,
         )
         results = run_batch(job.urls, cfg)
+        payloads = [result.to_dict() for result in results]
         with LOCK:
-            job.results = [result.to_dict() for result in results]
+            job.results = payloads
             job.status = "done"
+        STORE.add_results(job.id, payloads)
     except Exception as exc:  # noqa: BLE001 - surface any failure to the UI
         with LOCK:
             job.status = "error"
@@ -121,6 +135,7 @@ def _run_job(job_id: str) -> None:
         logger.removeHandler(handler)
         with LOCK:
             job.finished_at = time.time()
+        _persist(job)
 
 
 # ---------------------------------------------------------------------------
@@ -131,6 +146,7 @@ class JobRequest(BaseModel):
     urls: list[str]
     dry_run: bool = False
     timeout: int = 45
+    webhook: str = ""
 
 
 def _normalize_urls(urls: list[str]) -> list[str]:
@@ -167,9 +183,11 @@ def create_job(request: JobRequest) -> dict:
         urls=urls,
         dry_run=request.dry_run,
         timeout=max(10, min(request.timeout, 120)),
+        webhook=(request.webhook or "").strip(),
     )
     with LOCK:
         JOBS[job.id] = job
+    _persist(job)
     EXECUTOR.submit(_run_job, job.id)
     return {"id": job.id}
 
@@ -178,9 +196,22 @@ def create_job(request: JobRequest) -> dict:
 def get_job(job_id: str) -> dict:
     with LOCK:
         job = JOBS.get(job_id)
-        if not job:
-            raise HTTPException(status_code=404, detail="Job not found")
-        return _serialize(job)
+        if job:
+            return _serialize(job)
+    stored = STORE.get_job(job_id)
+    if not stored:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return stored
+
+
+@app.get("/api/history")
+def history(limit: int = 20) -> dict:
+    return {"jobs": STORE.list_jobs(limit=max(1, min(limit, 100)))}
+
+
+@app.get("/api/stats")
+def stats() -> dict:
+    return STORE.stats()
 
 
 RUNS_DIR.mkdir(parents=True, exist_ok=True)

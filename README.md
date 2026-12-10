@@ -1,5 +1,7 @@
 # LOTWALK
 
+[![CI](https://github.com/jweezy119/LOTWALK/actions/workflows/ci.yml/badge.svg)](https://github.com/jweezy119/LOTWALK/actions/workflows/ci.yml)
+
 Given a dealership homepage URL, this command-line tool:
 
 1. finds and opens the **new vehicle inventory** page,
@@ -58,11 +60,32 @@ job's log and per-URL result cards update live. Jobs run one at a time in the
 background; the page polls for progress. Use `--host`/`--port` to change where
 it listens.
 
+Runs are stored in SQLite (`lotwalk.db` by default, override with
+`LOTWALK_DB`). The sidebar shows recent runs and lifetime confirmation stats;
+click a past run to reload its results. An optional **CRM webhook** field sends
+confirmed leads to a URL when the run finishes.
+
 The UI is a small local FastAPI app (`lotwalk/web.py` plus
 `lotwalk/web/index.html`). It cannot be hosted on GitHub Pages: the automation
 needs Python and a headless browser on the server, and Pages only serves static
 files. The UI is meant to run on localhost (or any machine that can run the
 CLI).
+
+## CRM webhook
+
+`--webhook URL` (or the UI field) POSTs each **confirmed** lead as JSON to a CRM
+or BDC intake endpoint. Unconfirmed runs are not sent. The payload contains the
+customer, dealership, vehicle URL, status, confirmation evidence and duration;
+set `LOTWALK_WEBHOOK_TOKEN` to add a bearer token. See
+[docs/DESIGN.md](docs/DESIGN.md) for the payload and SQLite schema.
+
+## Docker
+
+```bash
+docker build -t lotwalk .
+docker run --rm -p 8000:8000 -v lotwalk-data:/data lotwalk
+# http://127.0.0.1:8000
+```
 
 ### Options
 
@@ -76,6 +99,7 @@ CLI).
 | `--screenshot-dir DIR` | `runs` | failure screenshots / optional HTML |
 | `--keep-html` | off | save the page HTML when a URL fails |
 | `--email`, `--phone`, `--name` | test values | override the test lead data |
+| `--webhook URL` | – | POST confirmed leads as JSON to a CRM webhook |
 | `--quiet` | off | suppress progress logging |
 
 Test lead defaults: `Test Lead`, `testlead@example.com`, `3125550100`,
@@ -123,14 +147,15 @@ tagged with temporary attributes so clicks/fills don't race DOM mutations).
 
 ## Verification
 
-### Unit tests (22)
+### Unit tests (25)
 
 ```bash
-python -m unittest tests.test_heuristics
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
 Cover link scoring, field classification, confirmation/error/CAPTCHA
-detection, same-site checks and submit-button scoring.
+detection, same-site checks, submit-button scoring, and SQLite job/result
+storage with aggregate stats.
 
 ### End-to-end against a local multi-variant dealership
 
@@ -145,14 +170,19 @@ first/last name + state select + required consent; a CAPTCHA site; a site with
 no inventory link; and a hover-hidden inventory link.
 
 Result: **6/6 submissions confirmed** on the variants that are meant to work;
-the CAPTCHA variant is correctly reported as `CAPTCHA_BLOCKED` (expected).
+the CAPTCHA variant is correctly reported as `CAPTCHA_BLOCKED` (expected). The
+same run posts confirmed leads to the mock CRM endpoint and asserts that the
+webhook received exactly the confirmed submissions.
 
 The web UI has its own end-to-end check (starts the mock dealer and uvicorn,
-creates a job, polls it to completion):
+creates a job, polls it to completion, then checks history and stats):
 
 ```bash
 python tests/web_check.py
 ```
+
+The full suite also runs in GitHub Actions on every push
+(`.github/workflows/ci.yml`).
 
 ### Real dealership homepages (dry run)
 
@@ -208,13 +238,21 @@ lotwalk/
   inquiry.py      form discovery, field filling, submit, confirmation
   heuristics.py   pure scoring/classification functions
   browser.py      Playwright helpers (navigation, overlays, anchors)
+  webhook.py      optional CRM lead delivery
+  store.py        SQLite run history and aggregate stats
   web.py          optional FastAPI backend for the local web UI
   web/index.html  single-page frontend (no build step, no external deps)
   config.py       runtime configuration and test lead data
   models.py       result/status types
 tests/
-  mock_site.py    seven-variant local dealership website
+  mock_site.py    seven-variant local dealership website + mock CRM endpoint
   mock_check.py   end-to-end verification against the mock site
-  web_check.py    end-to-end verification of the web UI backend
+  web_check.py    end-to-end verification of the web UI, history and stats
   test_heuristics.py
+  test_store.py
+docs/
+  DESIGN.md       architecture, tradeoffs, verification and demo script
+.github/workflows/
+  ci.yml          unit + mock + web checks on every push
+Dockerfile        optional container image for the UI
 ```

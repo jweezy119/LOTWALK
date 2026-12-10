@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from lotwalk.config import Config  # noqa: E402
 from lotwalk.models import CAPTCHA, SUBMIT_FAILED, SUCCESS  # noqa: E402
 from lotwalk.runner import run_batch  # noqa: E402
-from tests.mock_site import start  # noqa: E402
+from tests.mock_site import LEADS, start  # noqa: E402
 
 logging.basicConfig(level=logging.WARNING)
 
@@ -54,6 +54,7 @@ def main() -> int:
                 timeout_ms=30_000,
                 nav_timeout_ms=20_000,
                 screenshot_dir=Path(tmp),
+                webhook_url=f"{base}/crm/leads",
             )
             results = run_batch(urls, cfg)
 
@@ -77,7 +78,12 @@ def main() -> int:
                 f"{result.confirmation or result.error}"
             )
         successes = sum(1 for r in results if r.status == SUCCESS)
+        confirmed_leads = [lead for lead in LEADS if lead.get("confirmed")]
         print(f"\n{successes}/{len(results)} confirmed submissions")
+        print(f"webhook: {len(LEADS)} leads delivered ({len(confirmed_leads)} confirmed)")
+        if len(confirmed_leads) != successes:
+            print("FAIL webhook lead count does not match confirmed submissions")
+            failures += 1
         return 0 if failures == 0 else 1
     finally:
         server.shutdown()
