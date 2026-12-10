@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LOTWALK - dealership inquiry runner</title>
+<title>LOTWALK - dealership lead-capture smoke tests</title>
 <style>
   :root {
-    --bg: #f4f6f8;
+    --bg: #f2f5f8;
     --panel: #ffffff;
     --ink: #15202b;
-    --muted: #607080;
-    --line: #dde3e9;
+    --muted: #5f6f7e;
+    --line: #dce3ea;
     --accent: #0f62fe;
     --accent-dark: #0b4bc4;
     --green: #0a7a2f;
@@ -25,145 +25,209 @@
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--ink);
-    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   }
   header {
-    background: #101820; color: #fff; padding: 18px 28px;
-    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+    background: #101820; color: #fff; padding: 20px 28px;
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
   }
   header h1 { margin: 0; font-size: 22px; letter-spacing: 3px; }
-  header span { color: #9fb0c0; font-size: 13px; }
-  main { max-width: 1180px; margin: 24px auto; padding: 0 20px 40px;
-         display: grid; grid-template-columns: 380px 1fr; gap: 20px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
-  .panel h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
+  header span { color: #9fb0c0; font-size: 14px; max-width: 720px; }
+  main {
+    max-width: 1220px; margin: 24px auto; padding: 0 20px 48px;
+    display: grid; grid-template-columns: 400px 1fr; gap: 20px;
+  }
+  @media (max-width: 940px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .panel h2 {
+    margin: 0 0 14px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: 1.1px; color: var(--muted);
+  }
+  .section-title { margin: 26px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); }
+  label { display: block; font-size: 13px; font-weight: 650; margin: 14px 0 5px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
   textarea, input[type=number], input[type=text], input[type=url] {
-    width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px;
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 11px;
     font: 13px/1.45 var(--mono); background: #fbfcfd; color: var(--ink);
   }
-  textarea { min-height: 132px; resize: vertical; }
+  textarea { min-height: 128px; resize: vertical; }
   textarea:focus, input:focus { outline: 2px solid #b9cdfb; border-color: var(--accent); }
-  .row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .row { display: flex; align-items: flex-start; gap: 9px; margin-top: 14px; }
+  .row input[type=checkbox] { width: 16px; height: 16px; margin-top: 3px; }
   .row label { margin: 0; font-weight: 500; }
-  .row input[type=checkbox] { width: 16px; height: 16px; }
-  .row input[type=number] { width: 80px; }
+  .row .hint { margin: 2px 0 0; }
+  .inline { display: flex; align-items: center; gap: 10px; }
+  .inline input[type=number] { width: 92px; }
   button {
-    width: 100%; margin-top: 16px; border: 0; border-radius: 8px; padding: 11px 16px;
+    border: 0; border-radius: 8px; padding: 11px 16px;
     background: var(--accent); color: #fff; font-size: 15px; font-weight: 650; cursor: pointer;
   }
   button:hover:not(:disabled) { background: var(--accent-dark); }
   button:disabled { opacity: .55; cursor: not-allowed; }
-  .button-row { display: flex; gap: 8px; }
+  .button-row { display: flex; gap: 8px; margin-top: 20px; }
   .button-row button { flex: 1; }
   button.secondary { background: #e8eef7; color: #0b3a82; }
   button.secondary:hover:not(:disabled) { background: #d8e3f7; }
-  .lead { margin-top: 14px; }
-  .lead summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .lead label:first-of-type { margin-top: 10px; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; font-size: 13px; font-weight: 650; color: var(--muted); }
+  details[open] summary { margin-bottom: 4px; }
+  .howto { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  @media (max-width: 720px) { .howto { grid-template-columns: 1fr 1fr; } }
+  .step {
+    background: #f7f9fb; border: 1px solid var(--line); border-radius: 9px;
+    padding: 10px; font-size: 12px; color: var(--muted); line-height: 1.4;
+  }
+  .step b { display: block; color: var(--accent); font-size: 15px; margin-bottom: 2px; }
+  .statusbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 750;
+    letter-spacing: .4px; background: #eef2f6; color: var(--muted);
+  }
+  .badge.running { background: var(--blue-bg); color: var(--accent); }
+  .badge.done { background: var(--green-bg); color: var(--green); }
+  .badge.error { background: var(--red-bg); color: var(--red); }
+  .elapsed { color: var(--muted); font: 12px var(--mono); }
+  .summary { color: var(--muted); font-size: 13px; }
+  .progress { height: 7px; background: #e8edf2; border-radius: 999px; overflow: hidden; margin: 14px 0 10px; }
+  .progress .bar { height: 100%; width: 0; background: var(--accent); transition: width .35s ease; }
+  .current { font: 12px var(--mono); color: var(--muted); min-height: 18px; word-break: break-all; }
+  .log {
+    background: #0f1720; color: #c8d4e0; border-radius: 9px; padding: 12px 14px;
+    font: 12px/1.55 var(--mono); height: 190px; overflow: auto; white-space: pre-wrap;
+  }
+  .results { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+  .result { border: 1px solid var(--line); border-left: 5px solid var(--muted); border-radius: 10px; padding: 14px 16px; }
+  .result.ok { border-left-color: var(--green); }
+  .result.info { border-left-color: var(--accent); }
+  .result.warn { border-left-color: #c98a00; }
+  .result.fail { border-left-color: var(--red); }
+  .result-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .result-head .name { font-weight: 700; font-size: 15px; }
+  .result-head .dur { color: var(--muted); font: 12px var(--mono); margin-left: auto; }
+  .pill { font-size: 11px; font-weight: 800; letter-spacing: .5px; padding: 3px 9px; border-radius: 6px; background: #eef2f6; text-transform: uppercase; }
+  .pill.ok { background: var(--green-bg); color: var(--green); }
+  .pill.info { background: var(--blue-bg); color: var(--accent); }
+  .pill.warn { background: var(--amber-bg); color: var(--amber); }
+  .pill.fail { background: var(--red-bg); color: var(--red); }
+  .result-url { color: var(--muted); font: 11.5px var(--mono); word-break: break-all; margin-top: 4px; }
+  .explain { margin-top: 8px; font-size: 13.5px; }
+  .evidence { margin-top: 6px; font-size: 13px; color: var(--green); }
+  .checks { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .check { font-size: 11.5px; padding: 3px 8px; border-radius: 6px; background: #f0f3f6; color: var(--muted); }
+  .check.ok { background: var(--green-bg); color: var(--green); }
+  .check.fail { background: var(--red-bg); color: var(--red); }
+  details.tech { margin-top: 10px; }
+  details.tech ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+  details.tech li { margin: 3px 0; word-break: break-word; }
+  .shot { margin-top: 10px; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  .empty-state { color: var(--muted); font-size: 13px; padding: 18px 0 4px; }
+  .history { display: flex; flex-direction: column; gap: 6px; max-height: 330px; overflow: auto; }
+  .history-item {
+    width: 100%; margin: 0; text-align: left; background: #fbfcfd; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px;
+    display: flex; flex-direction: column; gap: 3px; font: inherit; font-weight: 400;
+  }
+  .history-item:hover:not(:disabled) { background: #f2f6ff; border-color: var(--accent); }
+  .history-url { font: 12px var(--mono); word-break: break-all; }
+  .history-meta { color: var(--muted); font-size: 11.5px; }
   .download {
     display: inline-block; margin-top: 12px; padding: 7px 12px; border-radius: 7px;
     background: #eef2f6; color: var(--ink); font-size: 13px; font-weight: 600;
     text-decoration: none; border: 1px solid var(--line);
   }
   .download:hover { background: #e2e8ef; }
-  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
-  .statusbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .badge { border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; letter-spacing: .5px; background: #eef2f6; color: var(--muted); }
-  .badge.running { background: var(--blue-bg); color: var(--accent); }
-  .badge.done { background: var(--green-bg); color: var(--green); }
-  .badge.error { background: var(--red-bg); color: var(--red); }
-  .elapsed { color: var(--muted); font: 12px var(--mono); }
-  .summary { color: var(--muted); font-size: 13px; }
-  .log {
-    background: #0f1720; color: #c8d4e0; border-radius: 8px; padding: 12px 14px;
-    font: 12px/1.55 var(--mono); height: 190px; overflow: auto; white-space: pre-wrap;
-  }
-  .results { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
-  .result { border: 1px solid var(--line); border-left: 5px solid var(--muted); border-radius: 8px; padding: 12px 14px; }
-  .result.ok { border-left-color: var(--green); }
-  .result.fail { border-left-color: var(--red); }
-  .result.warn { border-left-color: #c98a00; }
-  .result-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-  .result-head .name { font-weight: 650; word-break: break-all; }
-  .result-head .dur { color: var(--muted); font: 12px var(--mono); margin-left: auto; }
-  .status { font-size: 11px; font-weight: 800; letter-spacing: .6px; padding: 2px 8px; border-radius: 5px; background: #eef2f6; }
-  .status.SUCCESS { background: var(--green-bg); color: var(--green); }
-  .status.DRY_RUN { background: var(--blue-bg); color: var(--accent); }
-  .status.CAPTCHA_BLOCKED { background: var(--amber-bg); color: var(--amber); }
-  .status.NO_INVENTORY_LINK, .status.NO_VEHICLE, .status.NO_INQUIRY_FORM,
-  .status.SUBMIT_FAILED, .status.NAVIGATION_ERROR { background: var(--red-bg); color: var(--red); }
-  .msg { margin-top: 7px; font-size: 13px; }
-  .msg.error { color: var(--red); }
-  .final { color: var(--muted); font: 11px var(--mono); word-break: break-all; margin-top: 6px; }
-  details { margin-top: 8px; }
-  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
-  details ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
-  details li { margin: 2px 0; }
-  .empty { color: var(--muted); font-size: 13px; padding: 14px 0; }
-  .shot { margin-top: 8px; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
-  .history { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
-  .history-item {
-    width: 100%; margin: 0; text-align: left; background: #fbfcfd; color: var(--ink);
-    border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px;
-    display: flex; flex-direction: column; gap: 3px; font: inherit; font-weight: 400;
-  }
-  .history-item:hover:not(:disabled) { background: #f2f6ff; border-color: var(--accent); }
-  .history-url { font: 12px var(--mono); word-break: break-all; }
-  .history-meta { color: var(--muted); font-size: 11px; }
+  .legend { margin-top: 18px; }
+  .legend dl { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+  .legend dt { font-weight: 700; color: var(--ink); margin-top: 6px; }
+  .legend dd { margin: 0 0 0 0; }
 </style>
 </head>
 <body>
 <header>
   <h1>LOTWALK</h1>
-  <span>Dealership lead-capture smoke tests - prove the inquiry form actually accepts a lead</span>
+  <span>Dealership lead-capture smoke tests - prove an inquiry form actually accepts a lead before your BDC loses one.</span>
 </header>
 <main>
   <section class="panel">
-    <h2>New run</h2>
-    <label for="urls">Dealership homepage URLs (one per line)</label>
+    <h2>New test run</h2>
+
+    <label for="urls">Dealership website URLs</label>
     <textarea id="urls" placeholder="https://www.example-dealer.com&#10;https://www.another-dealer.com"></textarea>
+    <p class="hint">Paste up to 10 dealership homepages, one per line. LOTWALK starts at each homepage and finds its own way to the inventory and a vehicle.</p>
+
     <div class="row">
       <input type="checkbox" id="dry-run">
-      <label for="dry-run">Dry run - find and fill the form, do not submit</label>
+      <div>
+        <label for="dry-run">Dry run (recommended first)</label>
+        <p class="hint">Find and fill the inquiry form, but do not submit it.</p>
+      </div>
     </div>
-    <div class="row">
-      <label for="timeout">Timeout (seconds)</label>
-      <input type="number" id="timeout" value="45" min="10" max="120">
-    </div>
-    <label for="webhook">CRM webhook (optional)</label>
-    <input type="text" id="webhook" placeholder="https://crm.example.com/leads">
-    <details class="lead">
-      <summary>Lead details</summary>
+
+    <details>
+      <summary>Test lead details</summary>
       <label for="lead-name">Customer name</label>
       <input type="text" id="lead-name" value="Test Lead">
       <label for="lead-email">Email</label>
       <input type="text" id="lead-email" value="testlead@example.com">
       <label for="lead-phone">Phone</label>
       <input type="text" id="lead-phone" value="3125550100">
+      <p class="hint">These are fictitious details used in the submitted inquiry.</p>
     </details>
+
+    <details>
+      <summary>Advanced options</summary>
+      <label for="timeout">Timeout per action (seconds)</label>
+      <input type="number" id="timeout" value="45" min="10" max="120">
+      <label for="webhook">CRM webhook (optional)</label>
+      <input type="text" id="webhook" placeholder="https://crm.example.com/leads">
+      <p class="hint">Confirmed leads are POSTed here as JSON when the run finishes.</p>
+    </details>
+
     <div class="button-row">
-      <button id="run">Run LOTWALK</button>
+      <button id="run">Run test</button>
       <button id="demo" class="secondary">Try demo</button>
     </div>
-    <p class="hint">Runs headless in the background. Up to 10 URLs per run; jobs are processed one at a time. The demo runs three built-in mock dealerships.</p>
+    <p class="hint">Runs headless in the background. The demo uses three built-in mock dealerships, so it works without network access.</p>
 
-    <h2 style="margin-top:22px">Recent runs</h2>
-    <div id="history" class="history"><div class="empty">No runs yet.</div></div>
+    <h2 class="section-title">Recent runs</h2>
+    <div id="history" class="history"><div class="empty-state">No runs yet.</div></div>
+
+    <details class="legend">
+      <summary>What the result labels mean</summary>
+      <dl>
+        <dt>Confirmed</dt><dd>The dealership site confirmed the test inquiry.</dd>
+        <dt>Form ready</dt><dd>The form was found and filled, but not submitted (dry run).</dd>
+        <dt>No inventory link</dt><dd>The homepage had no usable link to new-vehicle inventory.</dd>
+        <dt>No vehicle found</dt><dd>The inventory page had no vehicle we could open.</dd>
+        <dt>No inquiry form</dt><dd>The vehicle page had no inquiry form we could fill.</dd>
+        <dt>Submit failed</dt><dd>The form was submitted but the site did not confirm it.</dd>
+        <dt>Blocked by CAPTCHA</dt><dd>The site's bot protection stopped the run.</dd>
+        <dt>Could not load</dt><dd>The page failed to load or an unexpected error occurred.</dd>
+      </dl>
+    </details>
   </section>
 
   <section class="panel">
-    <h2>Progress</h2>
+    <h2>Run progress</h2>
+    <div id="howto" class="howto">
+      <div class="step"><b>1</b>Open the dealership homepage</div>
+      <div class="step"><b>2</b>Find new inventory and a vehicle</div>
+      <div class="step"><b>3</b>Fill the inquiry form with test details</div>
+      <div class="step"><b>4</b>Submit and verify the confirmation</div>
+    </div>
     <div class="statusbar">
-      <span id="badge" class="badge">idle</span>
+      <span id="badge" class="badge">Idle</span>
       <span id="elapsed" class="elapsed"></span>
-      <span id="summary" class="summary"></span>
+      <span id="summary" class="summary" aria-live="polite"></span>
       <span id="stats" class="summary"></span>
     </div>
+    <div class="progress"><div id="bar" class="bar"></div></div>
+    <div id="current" class="current"></div>
     <div id="log" class="log">Waiting for a run...</div>
     <div id="download"></div>
-    <div id="results" class="results"></div>
+    <div id="results" class="results">
+      <div id="empty" class="empty-state">Results will appear here after a run. Click <b>Try demo</b> to see the whole flow in about 20 seconds.</div>
+    </div>
   </section>
 </main>
 
@@ -172,31 +236,59 @@ const $ = (id) => document.getElementById(id);
 const urlsEl = $("urls"), dryEl = $("dry-run"), timeoutEl = $("timeout"), webhookEl = $("webhook");
 const leadNameEl = $("lead-name"), leadEmailEl = $("lead-email"), leadPhoneEl = $("lead-phone");
 const runBtn = $("run"), demoBtn = $("demo"), badgeEl = $("badge"), elapsedEl = $("elapsed");
-const summaryEl = $("summary"), logEl = $("log"), resultsEl = $("results");
+const summaryEl = $("summary"), currentEl = $("current"), logEl = $("log"), resultsEl = $("results");
+const emptyEl = $("empty"), barEl = $("bar"), howtoEl = $("howto");
 const historyEl = $("history"), statsEl = $("stats"), downloadEl = $("download");
 
 let jobId = null;
 let ticker = null;
 let startedAt = null;
-let lastJob = null;
+
+const JOB_STATUS = { queued: "Queued", running: "Running", done: "Completed", error: "Failed" };
+const STAGE_LABELS = {
+  homepage: "Homepage",
+  inventory: "New-vehicle inventory",
+  vehicle: "Vehicle details",
+  inquiry: "Inquiry form",
+  exception: "Unexpected error",
+};
+const STATUS_INFO = {
+  SUCCESS: { label: "Confirmed", tone: "ok", help: "The dealership site confirmed the test inquiry." },
+  DRY_RUN: { label: "Form ready", tone: "info", help: "The inquiry form was found and filled, but not submitted (dry run)." },
+  NO_INVENTORY_LINK: { label: "No inventory link", tone: "fail", help: "The homepage had no usable link to the new-vehicle inventory." },
+  NO_VEHICLE: { label: "No vehicle found", tone: "fail", help: "The inventory page had no vehicle we could open." },
+  NO_INQUIRY_FORM: { label: "No inquiry form", tone: "fail", help: "The vehicle page had no inquiry form we could fill." },
+  SUBMIT_FAILED: { label: "Submit failed", tone: "fail", help: "The form was submitted, but the site did not confirm it." },
+  CAPTCHA_BLOCKED: { label: "Blocked by CAPTCHA", tone: "warn", help: "The site's bot protection or CAPTCHA stopped the run." },
+  NAVIGATION_ERROR: { label: "Could not load", tone: "fail", help: "The page failed to load or an unexpected error occurred." },
+};
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[ch]));
 
+const hostname = (url) => {
+  try { return new URL(url).hostname.replace(/^www\./, ""); }
+  catch (error) { return url || "unknown site"; }
+};
+
+const statusInfo = (status) => STATUS_INFO[status] || { label: String(status || "Unknown"), tone: "fail", help: "" };
+
 function setElapsed() {
   if (!startedAt) { elapsedEl.textContent = ""; return; }
-  const seconds = Math.max(0, (Date.now() - startedAt) / 1000);
-  elapsedEl.textContent = seconds.toFixed(1) + "s";
+  elapsedEl.textContent = ((Date.now() - startedAt) / 1000).toFixed(1) + "s";
 }
 
 function resetView() {
   resultsEl.innerHTML = "";
   downloadEl.innerHTML = "";
+  currentEl.textContent = "";
   logEl.textContent = "Starting...";
   summaryEl.textContent = "";
-  badgeEl.textContent = "queued";
+  barEl.style.width = "0%";
+  badgeEl.textContent = JOB_STATUS.queued;
   badgeEl.className = "badge running";
+  howtoEl.style.display = "none";
   startedAt = Date.now();
   setElapsed();
   clearInterval(ticker);
@@ -240,9 +332,7 @@ function startRun() {
   });
 }
 
-function startDemo() {
-  beginRun("/api/demo", null);
-}
+function startDemo() { beginRun("/api/demo", null); }
 
 async function poll() {
   if (!jobId) return;
@@ -262,26 +352,24 @@ async function poll() {
 }
 
 function render(job) {
-  lastJob = job;
-  badgeEl.textContent = job.status;
+  badgeEl.textContent = JOB_STATUS[job.status] || job.status;
   badgeEl.className = "badge " + (job.status === "running" || job.status === "queued" ? "running" : job.status);
   logEl.textContent = job.log && job.log.length ? job.log.join("\n") : "Waiting for output...";
   logEl.scrollTop = logEl.scrollHeight;
-  elapsedEl.textContent = duration(job);
+
+  const total = job.total || (job.urls ? job.urls.length : 0);
+  const completed = job.completed || (job.results ? job.results.length : 0);
+  if (total) barEl.style.width = Math.round((completed / total) * 100) + "%";
+
   if (job.status === "running" || job.status === "queued") {
-    const progress = job.total ? job.completed + "/" + job.total : "";
-    summaryEl.textContent = [progress, job.current_url].filter(Boolean).join(" - ");
+    summaryEl.textContent = total ? completed + " of " + total + " complete" : "Starting...";
+    currentEl.textContent = job.current_url ? "Now testing: " + job.current_url : "";
+  } else {
+    currentEl.textContent = "";
   }
+
   if (job.results && job.results.length) renderResults(job);
   renderDownload(job);
-}
-
-function renderDownload(job) {
-  if (!job.results || !job.results.length) { downloadEl.innerHTML = ""; return; }
-  const data = "data:application/json;charset=utf-8," +
-    encodeURIComponent(JSON.stringify(job.results, null, 2));
-  downloadEl.innerHTML = "<a class='download' download='lotwalk-" + escapeHtml(job.id) +
-    ".json' href='" + data + "'>Download results (JSON)</a>";
 }
 
 function finishRun(job) {
@@ -290,14 +378,16 @@ function finishRun(job) {
   demoBtn.disabled = false;
   render(job);
   if (job.status === "error") {
-    summaryEl.textContent = job.error || "Run failed";
+    summaryEl.textContent = job.error || "The run failed.";
     return;
   }
+  const total = job.results.length;
   const ok = job.results.filter((r) => r.status === "SUCCESS" || r.status === "DRY_RUN").length;
   const prefix = job.demo ? "Demo - " : "";
   summaryEl.textContent = prefix + (job.dry_run
-    ? ok + "/" + job.results.length + " form-ready (nothing submitted)"
-    : ok + "/" + job.results.length + " confirmed");
+    ? ok + " of " + total + " forms ready (nothing submitted)"
+    : ok + " of " + total + " confirmed");
+  barEl.style.width = "100%";
   refreshSidebar();
 }
 
@@ -305,45 +395,55 @@ function failRun(error) {
   clearInterval(ticker);
   runBtn.disabled = false;
   demoBtn.disabled = false;
-  badgeEl.textContent = "error";
+  badgeEl.textContent = JOB_STATUS.error;
   badgeEl.className = "badge error";
   summaryEl.textContent = String(error.message || error);
 }
 
-function duration(job) {
-  if (!job.started_at) return "";
-  const end = job.finished_at || (Date.now() / 1000);
-  return (end - job.started_at).toFixed(1) + "s";
-}
-
 function renderResults(job) {
   resultsEl.innerHTML = job.results.map((result) => {
-    const cls = result.status === "SUCCESS" ? "ok"
-      : result.status === "DRY_RUN" ? "ok"
-      : result.status === "CAPTCHA_BLOCKED" ? "warn" : "fail";
-    const stages = (result.stages || []).map((stage) =>
+    const info = statusInfo(result.status);
+    const stages = result.stages || [];
+    const checks = stages.map((stage) => {
+      const label = STAGE_LABELS[stage.name] || stage.name;
+      return "<span class='check " + (stage.ok ? "ok" : "fail") + "'>" +
+        (stage.ok ? "✓ " : "✗ ") + escapeHtml(label) + "</span>";
+    }).join("");
+    const techStages = stages.map((stage) =>
       "<li><b>" + escapeHtml(stage.name) + "</b>: " + escapeHtml(stage.detail || stage.url || "") + "</li>"
     ).join("");
     const shot = result.screenshot
       ? "<img class='shot' src='/runs/" + escapeHtml(result.screenshot.replace(/^runs\//, "")) + "' alt='failure screenshot'>"
       : "";
-    return "<div class='result " + cls + "'>" +
+    const webhook = result.webhook_status
+      ? "<li><b>webhook</b>: " + escapeHtml(result.webhook_status) +
+        (result.webhook_error ? " (" + escapeHtml(result.webhook_error) + ")" : "") + "</li>"
+      : "";
+    return "<div class='result " + info.tone + "'>" +
       "<div class='result-head'>" +
-        "<span class='status " + escapeHtml(result.status) + "'>" + escapeHtml(result.status) + "</span>" +
-        "<span class='name'>" + escapeHtml(result.homepage) + "</span>" +
+        "<span class='pill " + info.tone + "'>" + escapeHtml(info.label) + "</span>" +
+        "<span class='name'>" + escapeHtml(hostname(result.homepage)) + "</span>" +
         "<span class='dur'>" + Number(result.duration_s || 0).toFixed(1) + "s</span>" +
       "</div>" +
-      (result.confirmation ? "<div class='msg'>" + escapeHtml(result.confirmation) + "</div>" : "") +
-      (result.error ? "<div class='msg error'>" + escapeHtml(result.error) + "</div>" : "") +
-      (result.webhook_status
-        ? "<div class='msg'>webhook: " + escapeHtml(result.webhook_status) +
-          (result.webhook_error ? " (" + escapeHtml(result.webhook_error) + ")" : "") + "</div>"
-        : "") +
-      (result.final_url ? "<div class='final'>final: " + escapeHtml(result.final_url) + "</div>" : "") +
-      (stages ? "<details><summary>stages</summary><ul>" + stages + "</ul></details>" : "") +
-      shot +
+      "<div class='result-url'>" + escapeHtml(result.homepage) + "</div>" +
+      (info.help ? "<div class='explain'>" + escapeHtml(info.help) + "</div>" : "") +
+      (result.confirmation ? "<div class='evidence'>" + escapeHtml(result.confirmation) + "</div>" : "") +
+      (checks ? "<div class='checks'>" + checks + "</div>" : "") +
+      "<details class='tech'><summary>Technical details</summary><ul>" +
+        techStages + webhook +
+        (result.error ? "<li><b>error</b>: " + escapeHtml(result.error) + "</li>" : "") +
+        (result.final_url ? "<li><b>final URL</b>: " + escapeHtml(result.final_url) + "</li>" : "") +
+      "</ul>" + shot + "</details>" +
     "</div>";
   }).join("");
+}
+
+function renderDownload(job) {
+  if (!job.results || !job.results.length) { downloadEl.innerHTML = ""; return; }
+  const data = "data:application/json;charset=utf-8," +
+    encodeURIComponent(JSON.stringify(job.results, null, 2));
+  downloadEl.innerHTML = "<a class='download' download='lotwalk-" + escapeHtml(job.id) +
+    ".json' href='" + data + "'>Download results (JSON)</a>";
 }
 
 async function refreshSidebar() {
@@ -366,18 +466,19 @@ async function refreshSidebar() {
 
 function renderHistory(jobs) {
   if (!jobs.length) {
-    historyEl.innerHTML = "<div class='empty'>No runs yet.</div>";
+    historyEl.innerHTML = "<div class='empty-state'>No runs yet.</div>";
     return;
   }
   historyEl.innerHTML = jobs.map((job) => {
     const when = new Date(job.created_at * 1000).toLocaleString();
-    const first = (job.urls && job.urls[0]) || "";
+    const first = hostname((job.urls && job.urls[0]) || "");
     const more = job.urls && job.urls.length > 1 ? " +" + (job.urls.length - 1) : "";
+    const allOk = job.result_count && job.success_count === job.result_count;
     return "<button class='history-item' data-id='" + escapeHtml(job.id) + "'>" +
-      "<span class='badge " + escapeHtml(job.status) + "'>" + escapeHtml(job.status) + "</span>" +
+      "<span class='badge " + (allOk ? "done" : "error") + "'>" +
+        job.success_count + "/" + job.result_count + " confirmed</span>" +
       "<span class='history-url'>" + escapeHtml(first) + escapeHtml(more) + "</span>" +
-      "<span class='history-meta'>" + job.success_count + "/" + job.result_count +
-        " confirmed - " + escapeHtml(when) + "</span>" +
+      "<span class='history-meta'>" + escapeHtml(when) + "</span>" +
     "</button>";
   }).join("");
 }
@@ -389,23 +490,30 @@ async function loadJob(id) {
     const job = await response.json();
     jobId = null;
     clearInterval(ticker);
-    badgeEl.textContent = job.status;
+    badgeEl.textContent = JOB_STATUS[job.status] || job.status;
     badgeEl.className = "badge " + (job.status === "running" || job.status === "queued" ? "running" : job.status);
     summaryEl.textContent = "";
     elapsedEl.textContent = duration(job);
+    barEl.style.width = "100%";
+    howtoEl.style.display = "none";
     render(job);
   } catch (error) {
     // Ignore - history is read-only convenience.
   }
 }
 
+function duration(job) {
+  if (!job.started_at) return "";
+  const end = job.finished_at || (Date.now() / 1000);
+  return (end - job.started_at).toFixed(1) + "s";
+}
+
+runBtn.addEventListener("click", startRun);
+demoBtn.addEventListener("click", startDemo);
 historyEl.addEventListener("click", (event) => {
   const item = event.target.closest(".history-item");
   if (item) loadJob(item.dataset.id);
 });
-
-runBtn.addEventListener("click", startRun);
-demoBtn.addEventListener("click", startDemo);
 urlsEl.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key === "Enter") startRun();
 });
