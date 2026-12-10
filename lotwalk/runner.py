@@ -10,6 +10,7 @@ from playwright.sync_api import sync_playwright
 
 from .browser import (
     Timer,
+    is_bot_challenge,
     launch,
     new_context,
     safe_goto,
@@ -21,6 +22,7 @@ from .config import Config
 from .discovery import open_new_inventory, open_vehicle
 from .inquiry import submit_inquiry
 from .models import (
+    CAPTCHA,
     DRY_RUN,
     NAV_ERROR,
     NO_INVENTORY,
@@ -74,16 +76,24 @@ def run_one(browser, homepage: str, cfg: Config) -> InquiryResult:
         page, ok, detail = open_new_inventory(page, cfg)
         result.stages.append(Stage("inventory", ok, detail, page.url))
         if not ok:
-            result.status = NO_INVENTORY
-            result.error = detail
+            if is_bot_challenge(page):
+                result.status = CAPTCHA
+                result.error = "bot challenge blocked the inventory page"
+            else:
+                result.status = NO_INVENTORY
+                result.error = detail
             return result
         log.info("inventory: %s", page.url)
 
         page, ok, detail = open_vehicle(page, cfg)
         result.stages.append(Stage("vehicle", ok, detail, page.url))
         if not ok:
-            result.status = NO_VEHICLE
-            result.error = detail
+            if is_bot_challenge(page):
+                result.status = CAPTCHA
+                result.error = "bot challenge blocked the vehicle page"
+            else:
+                result.status = NO_VEHICLE
+                result.error = detail
             return result
         log.info("vehicle: %s", page.url)
 

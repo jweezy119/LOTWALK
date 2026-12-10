@@ -188,7 +188,7 @@ The full suite also runs in GitHub Actions on every push
 
 On 2026-12-10, the tool was run with `--dry-run` against live dealership sites
 (no inquiries were sent). It reached a vehicle details page **and located a
-fillable inquiry form** on 5/5 real dealership homepages:
+fillable inquiry form** on 7 of 8 real dealership homepages:
 
 | Homepage | Platform style encountered |
 | --- | --- |
@@ -197,10 +197,15 @@ fillable inquiry form** on 5/5 real dealership homepages:
 | `https://www.gurleyleep.com` | model listing → vehicle, modal form |
 | `https://www.bommarito.com` | Dealer.com-style VDP, Bootstrap modal |
 | `https://www.morries.com` | JSON-LD vehicle URL, no-href CTA anchor |
+| `https://www.lafontaine.com` | redirect to `familydeal.com`, Dealer.com-style flow |
+| `https://www.friendlyford.com` | Dealer.com-style VDP, test-drive lead form |
+| `https://www.hawkauto.com` | Cloudflare bot challenge - correctly reported as `CAPTCHA_BLOCKED` |
 
-Two other domains tested (`serramonte.com`, `napletonford.com`) turned out to
-be parked/for-sale domains; the tool correctly rejected them as non-dealership
-pages.
+Five other domains reached during the sweep were not real dealerships:
+`serramonte.com`, `napletonford.com`, `shermanauto.com` and `ryanauto.com`
+are parked/for-sale domains (correctly rejected), and `continentalautos.com`
+redirected to an unrelated retail site (the run times out and reports
+`NO_INVENTORY_LINK`).
 
 Real sites were intentionally not submitted to: sending live leads to real
 dealerships is a side effect we avoided. Full submit-and-confirm behaviour is

@@ -136,8 +136,9 @@ end to end.
    that the CRM webhook receives exactly the confirmed leads.
 3. **Web UI** (`tests/web_check.py`): starts the mock dealer and uvicorn,
    creates a job over HTTP, polls it to completion, and checks history/stats.
-4. **Real dealerships** (dry run): 5/5 live dealership homepages reached a
-   vehicle and a fillable form on 2026-12-10. No real inquiries were submitted.
+4. **Real dealerships** (dry run): 7 of 8 live dealership homepages reached a
+   vehicle and a fillable form on 2026-12-10; the eighth was a Cloudflare bot
+   challenge, reported as `CAPTCHA_BLOCKED`. No real inquiries were submitted.
 
 ## Known limitations and next steps
 

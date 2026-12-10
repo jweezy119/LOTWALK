@@ -34,7 +34,9 @@ _ANCHOR_JS = """
     index: i,
     href: a.href || '',
     raw: a.getAttribute('href') || '',
-    text: (a.innerText || a.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 200),
+    text: (a.innerText || a.textContent ||
+           (a.querySelector('img') ? a.querySelector('img').alt : '') || ''
+          ).replace(/\\s+/g, ' ').trim().slice(0, 200),
     aria: (a.getAttribute('aria-label') || a.getAttribute('title') || '').trim().slice(0, 200),
     inNav: !!a.closest('nav, header, [role=navigation], [role=banner], [class*=menu], [class*=nav]'),
     inCard: !!a.closest('[class*=vehicle], [class*=card], [class*=listing], article, [class*=result]'),
@@ -262,9 +264,13 @@ _PARKED_PATTERNS = [
     r"domain (?:may be|is) for sale",
     r"buy this domain",
     r"this domain (?:has expired|is parked)",
+    r"is parked(?: free)?",
+    r"courtesy of godaddy",
+    r"get this domain",
+    r"related search topics",
     r"domain parking",
     r"inquire about this domain",
-    r"hugedomains|afternic|sedo\.com|above\.com/marketplace",
+    r"hugedomains|afternic|sedo\.com|above\.com/marketplace|forsale\.godaddy\.com",
 ]
 
 
@@ -272,6 +278,22 @@ def is_parked(page: Page) -> bool:
     """Detect parked / for-sale domains that answer 200 with no real content."""
     hay = f"{page_title(page)} {visible_text(page, 3000)} {page.url}".lower()
     return any(re.search(pattern, hay) for pattern in _PARKED_PATTERNS)
+
+
+_CHALLENGE_PATTERNS = [
+    r"just a moment",
+    r"checking your browser",
+    r"verify you are human",
+    r"enable javascript and cookies to continue",
+    r"attention required",
+    r"cf[-_]chl",
+]
+
+
+def is_bot_challenge(page: Page) -> bool:
+    """Detect an interstitial bot check (Cloudflare, Akamai, ...)."""
+    hay = f"{page_title(page)} {visible_text(page, 2500)} {page.url}".lower()
+    return any(re.search(pattern, hay) for pattern in _CHALLENGE_PATTERNS)
 
 
 def take_screenshot(page: Page, path: Path) -> str:

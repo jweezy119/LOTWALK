@@ -6,6 +6,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import date
 
 from playwright.sync_api import Frame, Page
 
@@ -106,6 +107,7 @@ _TRIGGER_PATTERNS = [
     r"ask\s+(?:a\s+question|about)",
     r"start\s+(?:your\s+)?purchase",
     r"contact\s+us",
+    r"(?:schedule\s+(?:a\s+)?)?test\s+drive",
     r"send\s+(?:us\s+)?(?:a\s+)?message",
 ]
 
@@ -464,6 +466,15 @@ def fill_required_leftovers(fields: list[Field], cfg: Config) -> None:
             elif item.type in {"checkbox", "radio"}:
                 if not locator.is_checked():
                     locator.check(timeout=2000)
+            elif item.type == "number":
+                if not item.value:
+                    _fill_text(item.frame, item.index, "1")
+            elif item.type == "date":
+                if not item.value:
+                    _fill_text(item.frame, item.index, date.today().isoformat())
+            elif item.type == "time":
+                if not item.value:
+                    _fill_text(item.frame, item.index, "10:00")
             elif item.type not in {"hidden", "submit", "button", "file"} and not item.value:
                 _fill_text(item.frame, item.index, "Test")
         except Exception:

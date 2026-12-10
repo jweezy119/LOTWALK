@@ -159,6 +159,11 @@ def score_vehicle_anchor(
     elif any(re.search(p, path) for p in _VEH_HREF_WEAK):
         score += 2
 
+    if contains_vin(href):
+        score += 5
+    if re.search(r"inventory/[^/?#]*-\d{4}-", path):
+        score += 6
+
     if any(re.search(p, hay) for p in _VEH_TEXT):
         score += 3
 

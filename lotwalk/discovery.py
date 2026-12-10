@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from urllib.parse import urljoin
 
 from playwright.sync_api import Page
@@ -181,14 +182,23 @@ def looks_like_inventory(page: Page) -> bool:
 # Vehicle details
 # ---------------------------------------------------------------------------
 
-def open_vehicle(page: Page, cfg: Config, depth: int = 0) -> tuple[Page, bool, str]:
-    inventory_url = page.url
-    dismiss_overlays(page)
-    anchors = collect_anchors(page)
-
+def _vehicle_candidates(page: Page, inventory_url: str) -> list[tuple[int, Anchor]]:
     scored: list[tuple[int, Anchor]] = []
-    for anchor in anchors:
-        if anchor.href and not same_site(inventory_url, anchor.href):
+    for anchor in collect_anchors(page):
+        if not anchor.href or anchor.href.endswith("#"):
+            # JS-driven cards: keep them only when the text says it is a vehicle.
+            if not re.search(
+                r"view details|details|shop this|get e-?price|check availability|interested|vehicle",
+                anchor.text,
+                re.I,
+            ):
+                continue
+        else:
+            if anchor.href.rstrip("/") == inventory_url.rstrip("/"):
+                continue
+            if not same_site(inventory_url, anchor.href):
+                continue
+        if re.search(r"skip to|back to top", anchor.text, re.I):
             continue
         score = score_vehicle_anchor(
             anchor.text, anchor.href, anchor.aria, anchor.in_card, anchor.visible
@@ -196,6 +206,28 @@ def open_vehicle(page: Page, cfg: Config, depth: int = 0) -> tuple[Page, bool, s
         if score >= 5:
             scored.append((score, anchor))
     scored.sort(key=lambda item: (-item[0], not item[1].visible))
+    return scored
+
+
+def open_vehicle(page: Page, cfg: Config, depth: int = 0) -> tuple[Page, bool, str]:
+    inventory_url = page.url
+    dismiss_overlays(page)
+    scored = _vehicle_candidates(page, inventory_url)
+
+    # Many inventory pages render their cards a few seconds after load, and
+    # hidden links (footer/cross-sell) can score well before the real cards
+    # exist. Prefer visible candidates and wait for them if necessary.
+    if not any(anchor.visible for _, anchor in scored):
+        deadline = time.time() + 8
+        while time.time() < deadline:
+            page.wait_for_timeout(1000)
+            scored = _vehicle_candidates(page, inventory_url)
+            if any(anchor.visible for _, anchor in scored):
+                log.info("vehicle links appeared after waiting")
+                break
+    visible = [(score, anchor) for score, anchor in scored if anchor.visible]
+    if visible:
+        scored = visible
 
     tried: set[str] = set()
     attempts = 0
@@ -204,7 +236,7 @@ def open_vehicle(page: Page, cfg: Config, depth: int = 0) -> tuple[Page, bool, s
         if key in tried:
             continue
         tried.add(key)
-        if attempts >= cfg.max_attempts:
+        if attempts >= cfg.max_attempts + 2:
             break
         attempts += 1
         if page.url != inventory_url:
