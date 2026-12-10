@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dealer-inquiry"
+version = "1.0.0"
+description = "Deterministic dealership new-vehicle inquiry submission tool"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["playwright>=1.40"]
+
+[project.scripts]
+dealer-inquiry = "dealer_inquiry.cli:main"
+
+[tool.setuptools]
+packages = ["dealer_inquiry"]
