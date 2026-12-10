@@ -10,8 +10,12 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["playwright>=1.40"]
 
+[project.optional-dependencies]
+ui = ["fastapi>=0.110", "uvicorn>=0.29"]
+
 [project.scripts]
 lotwalk = "lotwalk.cli:main"
+lotwalk-web = "lotwalk.web:main"
 
 [tool.setuptools]
 packages = ["lotwalk"]

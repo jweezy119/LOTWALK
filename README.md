@@ -46,6 +46,24 @@ lotwalk --headed --dry-run https://www.example-dealer.com
 `--dry-run` stops before the submit click and reports whether a fillable
 inquiry form was found. It is the safe way to try the tool on real sites.
 
+## Web UI (optional)
+
+```bash
+pip install -e ".[ui]"
+lotwalk-web                 # http://127.0.0.1:8000
+```
+
+Paste one or more dealership URLs, optionally tick **Dry run**, and watch the
+job's log and per-URL result cards update live. Jobs run one at a time in the
+background; the page polls for progress. Use `--host`/`--port` to change where
+it listens.
+
+The UI is a small local FastAPI app (`lotwalk/web.py` plus
+`lotwalk/web/index.html`). It cannot be hosted on GitHub Pages: the automation
+needs Python and a headless browser on the server, and Pages only serves static
+files. The UI is meant to run on localhost (or any machine that can run the
+CLI).
+
 ### Options
 
 | Option | Default | Meaning |
@@ -129,6 +147,13 @@ no inventory link; and a hover-hidden inventory link.
 Result: **6/6 submissions confirmed** on the variants that are meant to work;
 the CAPTCHA variant is correctly reported as `CAPTCHA_BLOCKED` (expected).
 
+The web UI has its own end-to-end check (starts the mock dealer and uvicorn,
+creates a job, polls it to completion):
+
+```bash
+python tests/web_check.py
+```
+
 ### Real dealership homepages (dry run)
 
 On 2026-12-10, the tool was run with `--dry-run` against live dealership sites
@@ -183,10 +208,13 @@ lotwalk/
   inquiry.py      form discovery, field filling, submit, confirmation
   heuristics.py   pure scoring/classification functions
   browser.py      Playwright helpers (navigation, overlays, anchors)
+  web.py          optional FastAPI backend for the local web UI
+  web/index.html  single-page frontend (no build step, no external deps)
   config.py       runtime configuration and test lead data
   models.py       result/status types
 tests/
   mock_site.py    seven-variant local dealership website
   mock_check.py   end-to-end verification against the mock site
+  web_check.py    end-to-end verification of the web UI backend
   test_heuristics.py
 ```

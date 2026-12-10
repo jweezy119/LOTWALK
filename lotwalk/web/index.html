@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOTWALK - dealership inquiry runner</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --panel: #ffffff;
+    --ink: #15202b;
+    --muted: #607080;
+    --line: #dde3e9;
+    --accent: #0f62fe;
+    --accent-dark: #0b4bc4;
+    --green: #0a7a2f;
+    --green-bg: #e7f6ec;
+    --red: #b3261e;
+    --red-bg: #fdecea;
+    --amber: #8a5a00;
+    --amber-bg: #fff4d6;
+    --blue-bg: #e8f0ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  header {
+    background: #101820; color: #fff; padding: 18px 28px;
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 3px; }
+  header span { color: #9fb0c0; font-size: 13px; }
+  main { max-width: 1180px; margin: 24px auto; padding: 0 20px 40px;
+         display: grid; grid-template-columns: 380px 1fr; gap: 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .panel h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
+  textarea, input[type=number] {
+    width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px;
+    font: 13px/1.45 var(--mono); background: #fbfcfd; color: var(--ink);
+  }
+  textarea { min-height: 132px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid #b9cdfb; border-color: var(--accent); }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .row label { margin: 0; font-weight: 500; }
+  .row input[type=checkbox] { width: 16px; height: 16px; }
+  .row input[type=number] { width: 80px; }
+  button {
+    width: 100%; margin-top: 16px; border: 0; border-radius: 8px; padding: 11px 16px;
+    background: var(--accent); color: #fff; font-size: 15px; font-weight: 650; cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: var(--accent-dark); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .statusbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .badge { border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; letter-spacing: .5px; background: #eef2f6; color: var(--muted); }
+  .badge.running { background: var(--blue-bg); color: var(--accent); }
+  .badge.done { background: var(--green-bg); color: var(--green); }
+  .badge.error { background: var(--red-bg); color: var(--red); }
+  .elapsed { color: var(--muted); font: 12px var(--mono); }
+  .summary { color: var(--muted); font-size: 13px; }
+  .log {
+    background: #0f1720; color: #c8d4e0; border-radius: 8px; padding: 12px 14px;
+    font: 12px/1.55 var(--mono); height: 190px; overflow: auto; white-space: pre-wrap;
+  }
+  .results { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+  .result { border: 1px solid var(--line); border-left: 5px solid var(--muted); border-radius: 8px; padding: 12px 14px; }
+  .result.ok { border-left-color: var(--green); }
+  .result.fail { border-left-color: var(--red); }
+  .result.warn { border-left-color: #c98a00; }
+  .result-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .result-head .name { font-weight: 650; word-break: break-all; }
+  .result-head .dur { color: var(--muted); font: 12px var(--mono); margin-left: auto; }
+  .status { font-size: 11px; font-weight: 800; letter-spacing: .6px; padding: 2px 8px; border-radius: 5px; background: #eef2f6; }
+  .status.SUCCESS { background: var(--green-bg); color: var(--green); }
+  .status.DRY_RUN { background: var(--blue-bg); color: var(--accent); }
+  .status.CAPTCHA_BLOCKED { background: var(--amber-bg); color: var(--amber); }
+  .status.NO_INVENTORY_LINK, .status.NO_VEHICLE, .status.NO_INQUIRY_FORM,
+  .status.SUBMIT_FAILED, .status.NAVIGATION_ERROR { background: var(--red-bg); color: var(--red); }
+  .msg { margin-top: 7px; font-size: 13px; }
+  .msg.error { color: var(--red); }
+  .final { color: var(--muted); font: 11px var(--mono); word-break: break-all; margin-top: 6px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+  details ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+  details li { margin: 2px 0; }
+  .empty { color: var(--muted); font-size: 13px; padding: 14px 0; }
+  .shot { margin-top: 8px; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LOTWALK</h1>
+  <span>Dealership new-vehicle inquiry runner</span>
+</header>
+<main>
+  <section class="panel">
+    <h2>New run</h2>
+    <label for="urls">Dealership homepage URLs (one per line)</label>
+    <textarea id="urls" placeholder="https://www.example-dealer.com&#10;https://www.another-dealer.com"></textarea>
+    <div class="row">
+      <input type="checkbox" id="dry-run">
+      <label for="dry-run">Dry run - find and fill the form, do not submit</label>
+    </div>
+    <div class="row">
+      <label for="timeout">Timeout (seconds)</label>
+      <input type="number" id="timeout" value="45" min="10" max="120">
+    </div>
+    <button id="run">Run LOTWALK</button>
+    <p class="hint">Runs headless in the background. Up to 10 URLs per run; jobs are processed one at a time.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Progress</h2>
+    <div class="statusbar">
+      <span id="badge" class="badge">idle</span>
+      <span id="elapsed" class="elapsed"></span>
+      <span id="summary" class="summary"></span>
+    </div>
+    <div id="log" class="log">Waiting for a run...</div>
+    <div id="results" class="results"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const urlsEl = $("urls"), dryEl = $("dry-run"), timeoutEl = $("timeout");
+const runBtn = $("run"), badgeEl = $("badge"), elapsedEl = $("elapsed");
+const summaryEl = $("summary"), logEl = $("log"), resultsEl = $("results");
+
+let jobId = null;
+let ticker = null;
+let startedAt = null;
+
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[ch]));
+
+function setElapsed() {
+  if (!startedAt) { elapsedEl.textContent = ""; return; }
+  const seconds = Math.max(0, (Date.now() - startedAt) / 1000);
+  elapsedEl.textContent = seconds.toFixed(1) + "s";
+}
+
+async function startRun() {
+  const urls = urlsEl.value.split(/\n/).map((line) => line.trim()).filter(Boolean);
+  if (!urls.length) { urlsEl.focus(); return; }
+
+  runBtn.disabled = true;
+  resultsEl.innerHTML = "";
+  logEl.textContent = "Starting...";
+  summaryEl.textContent = "";
+  badgeEl.textContent = "queued";
+  badgeEl.className = "badge running";
+  startedAt = Date.now();
+  setElapsed();
+  clearInterval(ticker);
+  ticker = setInterval(setElapsed, 100);
+
+  try {
+    const response = await fetch("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        urls,
+        dry_run: dryEl.checked,
+        timeout: Number(timeoutEl.value) || 45,
+      }),
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || ("HTTP " + response.status));
+    }
+    const job = await response.json();
+    jobId = job.id;
+    poll();
+  } catch (error) {
+    failRun(error);
+  }
+}
+
+async function poll() {
+  if (!jobId) return;
+  try {
+    const response = await fetch("/api/jobs/" + jobId);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const job = await response.json();
+    render(job);
+    if (job.status === "queued" || job.status === "running") {
+      setTimeout(poll, 1000);
+    } else {
+      finishRun(job);
+    }
+  } catch (error) {
+    failRun(error);
+  }
+}
+
+function render(job) {
+  badgeEl.textContent = job.status;
+  badgeEl.className = "badge " + (job.status === "running" || job.status === "queued" ? "running" : job.status);
+  logEl.textContent = job.log && job.log.length ? job.log.join("\n") : "Waiting for output...";
+  logEl.scrollTop = logEl.scrollHeight;
+  elapsedEl.textContent = duration(job);
+  if (job.results && job.results.length) renderResults(job);
+}
+
+function finishRun(job) {
+  clearInterval(ticker);
+  runBtn.disabled = false;
+  render(job);
+  if (job.status === "error") {
+    summaryEl.textContent = job.error || "Run failed";
+    return;
+  }
+  const ok = job.results.filter((r) => r.status === "SUCCESS" || r.status === "DRY_RUN").length;
+  summaryEl.textContent = job.dry_run
+    ? ok + "/" + job.results.length + " form-ready (nothing submitted)"
+    : ok + "/" + job.results.length + " confirmed";
+}
+
+function failRun(error) {
+  clearInterval(ticker);
+  runBtn.disabled = false;
+  badgeEl.textContent = "error";
+  badgeEl.className = "badge error";
+  summaryEl.textContent = String(error.message || error);
+}
+
+function duration(job) {
+  if (!job.started_at) return "";
+  const end = job.finished_at || (Date.now() / 1000);
+  return (end - job.started_at).toFixed(1) + "s";
+}
+
+function renderResults(job) {
+  resultsEl.innerHTML = job.results.map((result) => {
+    const cls = result.status === "SUCCESS" ? "ok"
+      : result.status === "DRY_RUN" ? "ok"
+      : result.status === "CAPTCHA_BLOCKED" ? "warn" : "fail";
+    const stages = (result.stages || []).map((stage) =>
+      "<li><b>" + escapeHtml(stage.name) + "</b>: " + escapeHtml(stage.detail || stage.url || "") + "</li>"
+    ).join("");
+    const shot = result.screenshot
+      ? "<img class='shot' src='/runs/" + escapeHtml(result.screenshot.replace(/^runs\//, "")) + "' alt='failure screenshot'>"
+      : "";
+    return "<div class='result " + cls + "'>" +
+      "<div class='result-head'>" +
+        "<span class='status " + escapeHtml(result.status) + "'>" + escapeHtml(result.status) + "</span>" +
+        "<span class='name'>" + escapeHtml(result.homepage) + "</span>" +
+        "<span class='dur'>" + Number(result.duration_s || 0).toFixed(1) + "s</span>" +
+      "</div>" +
+      (result.confirmation ? "<div class='msg'>" + escapeHtml(result.confirmation) + "</div>" : "") +
+      (result.error ? "<div class='msg error'>" + escapeHtml(result.error) + "</div>" : "") +
+      (result.final_url ? "<div class='final'>final: " + escapeHtml(result.final_url) + "</div>" : "") +
+      (stages ? "<details><summary>stages</summary><ul>" + stages + "</ul></details>" : "") +
+      shot +
+    "</div>";
+  }).join("");
+}
+
+runBtn.addEventListener("click", startRun);
+urlsEl.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") startRun();
+});
+</script>
+</body>
+</html>
