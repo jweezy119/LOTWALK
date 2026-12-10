@@ -30,7 +30,7 @@ from .models import (
     Stage,
 )
 
-log = logging.getLogger("dealer_inquiry")
+log = logging.getLogger("lotwalk")
 
 
 def run_batch(urls: list[str], cfg: Config) -> list[InquiryResult]:

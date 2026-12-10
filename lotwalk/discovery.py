@@ -27,7 +27,7 @@ from .heuristics import (
     score_vehicle_anchor,
 )
 
-log = logging.getLogger("dealer_inquiry")
+log = logging.getLogger("lotwalk")
 
 # Pattern library used only as a fallback when the site's own navigation has no
 # usable link.  These are generic paths, not dealership-specific URLs.

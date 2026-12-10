@@ -1,6 +1,6 @@
 import unittest
 
-from dealer_inquiry.heuristics import (
+from lotwalk.heuristics import (
     classify_field,
     find_confirmation,
     find_error,

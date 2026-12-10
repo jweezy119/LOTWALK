@@ -1,4 +1,4 @@
-# dealer-inquiry
+# LOTWALK
 
 Given a dealership homepage URL, this command-line tool:
 
@@ -20,7 +20,7 @@ contain any dealership-specific URLs or selectors.
 
 ```bash
 git clone <repo-url>
-cd dealer-inquiry
+cd LOTWALK
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
@@ -31,16 +31,16 @@ playwright install chromium          # add --with-deps on a bare Linux box
 
 ```bash
 # One or more homepages
-dealer-inquiry https://www.example-dealer.com
+lotwalk https://www.example-dealer.com
 
 # A file with one URL per line
-dealer-inquiry --file urls.txt
+lotwalk --file urls.txt
 
 # Machine-readable results + screenshots of failures
-dealer-inquiry --file urls.txt --json results.json
+lotwalk --file urls.txt --json results.json
 
 # Open the browser, and only find/fill the form (do not submit)
-dealer-inquiry --headed --dry-run https://www.example-dealer.com
+lotwalk --headed --dry-run https://www.example-dealer.com
 ```
 
 `--dry-run` stops before the submit click and reports whether a fillable
@@ -176,7 +176,7 @@ covered by the local mock variants (including a real HTTP POST and redirect).
 ## Repository layout
 
 ```
-dealer_inquiry/
+lotwalk/
   cli.py          command-line interface and summary output
   runner.py       per-URL pipeline, error isolation, screenshots
   discovery.py    homepage -> new inventory -> vehicle details

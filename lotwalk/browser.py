@@ -20,7 +20,7 @@ from playwright.sync_api import (
 from .config import Config
 from .heuristics import same_site
 
-log = logging.getLogger("dealer_inquiry")
+log = logging.getLogger("lotwalk")
 
 # ---------------------------------------------------------------------------
 # Anchor collection

@@ -26,7 +26,7 @@ from .heuristics import (
 )
 from .models import CAPTCHA, DRY_RUN, NO_FORM, SUBMIT_FAILED, SUCCESS
 
-log = logging.getLogger("dealer_inquiry")
+log = logging.getLogger("lotwalk")
 
 _FIELD_SELECTOR = "input, textarea, select"
 _BUTTON_SELECTOR = (

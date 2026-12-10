@@ -10,9 +10,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from dealer_inquiry.config import Config  # noqa: E402
-from dealer_inquiry.models import CAPTCHA, SUBMIT_FAILED, SUCCESS  # noqa: E402
-from dealer_inquiry.runner import run_batch  # noqa: E402
+from lotwalk.config import Config  # noqa: E402
+from lotwalk.models import CAPTCHA, SUBMIT_FAILED, SUCCESS  # noqa: E402
+from lotwalk.runner import run_batch  # noqa: E402
 from tests.mock_site import start  # noqa: E402
 
 logging.basicConfig(level=logging.WARNING)

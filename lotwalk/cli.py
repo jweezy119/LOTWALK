@@ -15,7 +15,7 @@ from .runner import run_batch
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="dealer-inquiry",
+        prog="lotwalk",
         description=(
             "Given dealership homepage URLs, find new inventory, open a vehicle, "
             "submit a test inquiry and report whether the site confirmed it."
