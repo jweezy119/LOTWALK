@@ -45,10 +45,25 @@ def _button_locator(frame: Frame, index: int):
 
 _FIELD_JS = """
 () => {
-  document.querySelectorAll('[data-di-field]').forEach(el => el.removeAttribute('data-di-field'));
-  return Array.from(document.querySelectorAll('input, textarea, select')).map((el, i) => {
+  const roots = [];
+  const walk = (root) => {
+    roots.push(root);
+    root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) walk(el.shadowRoot); });
+  };
+  walk(document);
+  roots.forEach((root) =>
+    root.querySelectorAll('[data-di-field]').forEach((el) => el.removeAttribute('data-di-field'))
+  );
+  const elements = [];
+  const forms = [];
+  roots.forEach((root) => {
+    root.querySelectorAll('input, textarea, select').forEach((el) => elements.push(el));
+    root.querySelectorAll('form').forEach((form) => forms.push(form));
+  });
+  return elements.map((el, i) => {
+  const root = el.getRootNode();
   const labelEl = el.closest('label') ||
-    (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
+    (el.id && root.querySelector ? root.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
   const rect = el.getBoundingClientRect();
   const style = window.getComputedStyle(el);
   const form = el.form;
@@ -66,7 +81,7 @@ _FIELD_JS = """
     disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
     visible: !!(rect.width && rect.height) && style.visibility !== 'hidden' && style.display !== 'none',
     value: el.value || '',
-    formIndex: form ? Array.from(document.forms).indexOf(form) : -1,
+    formIndex: form ? forms.indexOf(form) : -1,
     options: el.tagName === 'SELECT'
       ? Array.from(el.options).map(o => ({value: o.value, text: (o.text || '').trim()}))
       : []
@@ -77,8 +92,23 @@ _FIELD_JS = """
 
 _BUTTON_JS = """
 () => {
-  document.querySelectorAll('[data-di-btn]').forEach(el => el.removeAttribute('data-di-btn'));
-  return Array.from(document.querySelectorAll("button, input[type=submit], input[type=button], [role=button], a[href='#'], a:not([href])")).map((el, i) => {
+  const roots = [];
+  const walk = (root) => {
+    roots.push(root);
+    root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) walk(el.shadowRoot); });
+  };
+  walk(document);
+  roots.forEach((root) =>
+    root.querySelectorAll('[data-di-btn]').forEach((el) => el.removeAttribute('data-di-btn'))
+  );
+  const elements = [];
+  const forms = [];
+  roots.forEach((root) => {
+    root.querySelectorAll("button, input[type=submit], input[type=button], [role=button], a[href='#'], a:not([href])")
+      .forEach((el) => elements.push(el));
+    root.querySelectorAll('form').forEach((form) => forms.push(form));
+  });
+  return elements.map((el, i) => {
   const rect = el.getBoundingClientRect();
   const style = window.getComputedStyle(el);
   const form = el.form || el.closest('form');
@@ -91,7 +121,7 @@ _BUTTON_JS = """
     type: (el.getAttribute('type') || '').toLowerCase(),
     disabled: !!el.disabled,
     visible: !!(rect.width && rect.height) && style.visibility !== 'hidden' && style.display !== 'none',
-    formIndex: form ? Array.from(document.forms).indexOf(form) : -1
+    formIndex: form ? forms.indexOf(form) : -1
   };
 });
 }

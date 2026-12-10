@@ -163,13 +163,14 @@ storage with aggregate stats.
 python tests/mock_check.py
 ```
 
-`tests/mock_site.py` serves seven deliberately different fake dealerships:
+`tests/mock_site.py` serves eight deliberately different fake dealerships:
 server-rendered form → thank-you page; JS navigation + modal + toast; form in
 an iframe; cookie banner + new-tab nav + generic inventory + New tab +
 first/last name + state select + required consent; a CAPTCHA site; a site with
-no inventory link; and a hover-hidden inventory link.
+no inventory link; a hover-hidden inventory link; and a shadow-DOM inventory
+card + inquiry form.
 
-Result: **6/6 submissions confirmed** on the variants that are meant to work;
+Result: **7/7 submissions confirmed** on the variants that are meant to work;
 the CAPTCHA variant is correctly reported as `CAPTCHA_BLOCKED` (expected). The
 same run posts confirmed leads to the mock CRM endpoint and asserts that the
 webhook received exactly the confirmed submissions.
@@ -220,7 +221,7 @@ covered by the local mock variants (including a real HTTP POST and redirect).
   masking are used, but sophisticated anti-bot systems can still block.
 - **Deep multi-step flows.** Up to four intermediate CTA steps are followed;
   longer wizards, login-required flows or credit-application steps are not.
-- **Shadow DOM.** Forms inside closed/open shadow roots are not traversed.
+- **Shadow DOM.** Open shadow roots are traversed; closed shadow roots are not.
 - **Email validation.** Some dealers reject `example.com` or disposable
   domains. `--email` lets you supply a different test address.
 - **Required custom fields.** Unknown required selects/inputs are filled with
@@ -250,7 +251,7 @@ lotwalk/
   config.py       runtime configuration and test lead data
   models.py       result/status types
 tests/
-  mock_site.py    seven-variant local dealership website + mock CRM endpoint
+  mock_site.py    eight-variant local dealership website + mock CRM endpoint
   mock_check.py   end-to-end verification against the mock site
   web_check.py    end-to-end verification of the web UI, history and stats
   test_heuristics.py

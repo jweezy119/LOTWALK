@@ -104,6 +104,11 @@ HOME = {
         </nav></header>
         <main><h1>Mock Motors</h1></main>""",
     ),
+    "v8": _page(
+        "Mock Motors - Shadow DOM",
+        """<header><nav><a href="/v8/inventory">New Inventory</a></nav></header>
+        <main><h1>Mock Motors</h1></main>""",
+    ),
 }
 
 
@@ -180,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in {"/", ""}:
             return self._send(_page("Mock Dealer Index", "<h1>Mock dealer test server</h1>"))
-        for brand in ("v1", "v2", "v3", "v4", "v5", "v6", "v7"):
+        for brand in ("v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"):
             if path == f"/{brand}/" or path == f"/{brand}":
                 return self._send(HOME[brand])
 
@@ -346,6 +351,48 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v7/thank-you":
             return self._send(_page("Thank You", "<main><h1>Thank you! Your inquiry was received.</h1></main>"))
 
+        if path == "/v8/inventory":
+            return self._send(
+                _page(
+                    "New Inventory",
+                    """<header><nav><a href="/v8/">Home</a></nav></header>
+                    <main><h1>New Inventory</h1><div id="host"></div>
+                    <script>
+                      const sr = document.getElementById('host').attachShadow({mode: 'open'});
+                      sr.innerHTML = '<div class="vehicle-card"><h3>2026 Ford Escape</h3>' +
+                        '<p>$31,000</p><a href="/v8/vehicle/801">View Details</a></div>';
+                    </script></main>""",
+                )
+            )
+        if path == "/v8/vehicle/801":
+            return self._send(
+                _vdp(
+                    "v8",
+                    "2026 Ford Escape",
+                    """<div id="formhost"></div>
+                    <div id="done" style="display:none">Thank you! We received your inquiry.</div>
+                    <script>
+                      const sr = document.getElementById('formhost').attachShadow({mode: 'open'});
+                      sr.innerHTML = `
+                        <h2>Contact Us About This Vehicle</h2>
+                        <form id="sf">
+                          <div class="field"><label>First Name<input name="firstName"></label></div>
+                          <div class="field"><label>Last Name<input name="lastName"></label></div>
+                          <div class="field"><label>Email<input name="email" type="email" required></label></div>
+                          <div class="field"><label>Phone<input name="phone" type="tel"></label></div>
+                          <div class="field"><label>Message<textarea name="message"></textarea></label></div>
+                          <button type="submit">Send Inquiry</button>
+                        </form>`;
+                      sr.querySelector('#sf').addEventListener('submit', async (event) => {
+                        event.preventDefault();
+                        await fetch('/v8/inquiry', {method: 'POST'});
+                        sr.querySelector('#sf').style.display = 'none';
+                        document.getElementById('done').style.display = 'block';
+                      });
+                    </script>""",
+                )
+            )
+
         return self._send(_page("Not Found", "<main><h1>404 Not Found</h1></main>"), status=404)
 
     # -- POST ------------------------------------------------------------
@@ -363,7 +410,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in {"/v1/inquiry", "/v4/inquiry", "/v6/inquiry", "/v7/inquiry"}:
             brand = path.split("/")[1]
             return self._redirect(f"/{brand}/thank-you")
-        if path in {"/v2/inquiry", "/v3/inquiry"}:
+        if path in {"/v2/inquiry", "/v3/inquiry", "/v8/inquiry"}:
             return self._send('{"ok": true}')
         if path == "/v5/inquiry":
             return self._send(

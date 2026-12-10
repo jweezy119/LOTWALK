@@ -129,11 +129,12 @@ end to end.
 1. **Unit tests** (`tests/test_heuristics.py`, `tests/test_store.py`): scoring,
    field classification, confirmation/error/CAPTCHA detection, SQLite CRUD and
    aggregates.
-2. **Mock dealership** (`tests/mock_site.py`): seven deliberately different
+2. **Mock dealership** (`tests/mock_site.py`): eight deliberately different
    sites - plain POST form, JS modal + toast, iframe form, cookie banner +
    generic inventory + New tab + consent, CAPTCHA, no inventory link, hover-only
-   inventory link. `tests/mock_check.py` asserts the right outcome for each and
-   that the CRM webhook receives exactly the confirmed leads.
+   inventory link, and shadow-DOM card + form. `tests/mock_check.py` asserts
+   the right outcome for each and that the CRM webhook receives exactly the
+   confirmed leads.
 3. **Web UI** (`tests/web_check.py`): starts the mock dealer and uvicorn,
    creates a job over HTTP, polls it to completion, and checks history/stats.
 4. **Real dealerships** (dry run): 7 of 8 live dealership homepages reached a
@@ -143,12 +144,12 @@ end to end.
 ## Known limitations and next steps
 
 - Visible CAPTCHA / bot challenges are detected, not solved.
-- Shadow DOM is not traversed.
+- Closed shadow roots are not traversed (open shadow DOM is supported).
 - Flows longer than four intermediate steps are not followed.
 - Some sites reject `example.com` addresses; `--email` overrides.
 - Anti-bot systems may still block headless Chromium.
 
-Next steps: shadow-DOM traversal, a pluggable CAPTCHA provider, an optional
+Next steps: a pluggable CAPTCHA provider, an optional
 LLM fallback for truly novel forms (with the deterministic path first), CRM
 adapters for specific vendors, and a hosted deployment with authentication.
 

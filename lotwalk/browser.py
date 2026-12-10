@@ -27,22 +27,32 @@ log = logging.getLogger("lotwalk")
 # ---------------------------------------------------------------------------
 
 _ANCHOR_JS = """
-() => Array.from(document.querySelectorAll('a[href]')).map((a, i) => {
-  const rect = a.getBoundingClientRect();
-  const style = window.getComputedStyle(a);
-  return {
-    index: i,
-    href: a.href || '',
-    raw: a.getAttribute('href') || '',
-    text: (a.innerText || a.textContent ||
-           (a.querySelector('img') ? a.querySelector('img').alt : '') || ''
-          ).replace(/\\s+/g, ' ').trim().slice(0, 200),
-    aria: (a.getAttribute('aria-label') || a.getAttribute('title') || '').trim().slice(0, 200),
-    inNav: !!a.closest('nav, header, [role=navigation], [role=banner], [class*=menu], [class*=nav]'),
-    inCard: !!a.closest('[class*=vehicle], [class*=card], [class*=listing], article, [class*=result]'),
-    visible: !!(rect.width && rect.height) && style.visibility !== 'hidden' && style.display !== 'none'
+() => {
+  const roots = [];
+  const walk = (root) => {
+    roots.push(root);
+    root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) walk(el.shadowRoot); });
   };
-})
+  walk(document);
+  const anchors = [];
+  roots.forEach((root) => root.querySelectorAll('a[href]').forEach((a) => anchors.push(a)));
+  return anchors.map((a, i) => {
+    const rect = a.getBoundingClientRect();
+    const style = window.getComputedStyle(a);
+    const img = a.querySelector('img');
+    return {
+      index: i,
+      href: a.href || '',
+      raw: a.getAttribute('href') || '',
+      text: (a.innerText || a.textContent || (img ? img.alt : '') || '')
+        .replace(/\\s+/g, ' ').trim().slice(0, 200),
+      aria: (a.getAttribute('aria-label') || a.getAttribute('title') || '').trim().slice(0, 200),
+      inNav: !!a.closest('nav, header, [role=navigation], [role=banner], [class*=menu], [class*=nav]'),
+      inCard: !!a.closest('[class*=vehicle], [class*=card], [class*=listing], article, [class*=result]'),
+      visible: !!(rect.width && rect.height) && style.visibility !== 'hidden' && style.display !== 'none'
+    };
+  });
+}
 """
 
 
@@ -93,6 +103,7 @@ def safe_goto(page: Page, url: str, cfg: Config, wait: str = "domcontentloaded")
     try:
         page.goto(url, wait_until=wait, timeout=cfg.nav_timeout_ms)
         settle(page)
+        wait_for_challenge(page)
         return True
     except PlaywrightTimeout:
         log.debug("goto timeout: %s", url)
@@ -100,6 +111,28 @@ def safe_goto(page: Page, url: str, cfg: Config, wait: str = "domcontentloaded")
     except Exception as exc:  # noqa: BLE001 - navigation errors are expected
         log.debug("goto failed %s: %s", url, exc)
         return False
+
+
+def wait_for_challenge(page: Page, timeout_ms: int = 15_000) -> bool:
+    """If a bot interstitial is showing, give the browser time to clear it.
+
+    This does not try to defeat the challenge; it simply waits for the normal
+    browser flow to complete and reports whether the page became usable.
+    """
+    if not is_bot_challenge(page):
+        return True
+    log.info("bot challenge detected; waiting up to %ds", timeout_ms // 1000)
+    deadline = time.monotonic() + timeout_ms / 1000
+    while time.monotonic() < deadline:
+        try:
+            page.wait_for_timeout(1000)
+            if not is_bot_challenge(page):
+                settle(page)
+                log.info("bot challenge cleared")
+                return True
+        except Exception:
+            return False
+    return False
 
 
 def settle(page: Page, timeout_ms: int = 6000) -> None:
@@ -148,11 +181,13 @@ def activate_anchor(page: Page, anchor: Anchor, cfg: Config) -> Page:
         try:
             new_page.wait_for_load_state("domcontentloaded", timeout=cfg.nav_timeout_ms)
             settle(new_page)
+            wait_for_challenge(new_page)
         except Exception:
             pass
         log.debug("anchor opened new tab: %s", new_page.url)
         return new_page
     settle(page)
+    wait_for_challenge(page)
     return page
 
 
@@ -232,13 +267,36 @@ def visible_text(page: Page, limit: int = 20_000) -> str:
         return ""
 
 
+_DEEP_TEXT_JS = """
+() => {
+  if (!document.body) return '';
+  const parts = [];
+  const visit = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const el = node.parentElement;
+      if (!el) continue;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const text = (node.textContent || '').trim();
+      if (text) parts.push(text);
+    }
+    root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) visit(el.shadowRoot); });
+  };
+  visit(document.body);
+  return parts.join(' ');
+}
+"""
+
+
 def frame_texts(page: Page) -> dict[str, str]:
     texts: dict[str, str] = {}
     for frame in page.frames:
         try:
             texts[frame.url or frame.name or "main"] = (
-                frame.locator("body").inner_text(timeout=1500) or ""
-            )
+                frame.evaluate(_DEEP_TEXT_JS) or ""
+            )[:20_000]
         except Exception:
             continue
     return texts
