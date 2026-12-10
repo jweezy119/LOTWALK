@@ -24,7 +24,8 @@ class Config:
     retries: int = 1
     block_ads: bool = True
     screenshot_dir: Path = Path("runs")
-    keep_html: bool = False
+    keep_html: bool = True
+    trace: bool = True
     webhook_url: str = ""
 
     # Test lead data (all fictitious / reserved for testing)

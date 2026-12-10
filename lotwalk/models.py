@@ -39,6 +39,9 @@ class InquiryResult:
     duration_s: float = 0.0
     stages: list[Stage] = field(default_factory=list)
     screenshot: str = ""
+    trace: str = ""
+    html_dump: str = ""
+    events_log: str = ""
     webhook_status: str = ""
     webhook_error: str = ""
 
@@ -61,6 +64,9 @@ class InquiryResult:
                 for s in self.stages
             ],
             "screenshot": self.screenshot,
+            "trace": self.trace,
+            "html_dump": self.html_dump,
+            "events_log": self.events_log,
             "webhook_status": self.webhook_status,
             "webhook_error": self.webhook_error,
         }

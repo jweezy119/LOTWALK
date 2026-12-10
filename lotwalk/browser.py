@@ -363,12 +363,13 @@ def take_screenshot(page: Page, path: Path) -> str:
         return ""
 
 
-def save_html(page: Page, path: Path) -> None:
+def save_html(page: Page, path: Path) -> str:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(page.content(), encoding="utf-8", errors="ignore")
+        return str(path)
     except Exception:
-        pass
+        return ""
 
 
 # ---------------------------------------------------------------------------

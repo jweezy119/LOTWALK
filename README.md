@@ -68,7 +68,8 @@ it listens.
 **Try demo** starts three built-in mock dealerships (including a shadow-DOM
 site) and runs them end to end, so the product can be shown without network
 access or real dealerships. The UI also has lead-detail fields, live per-URL
-progress, a JSON download for each run, and an optional **CRM webhook** field.
+progress, JSON and HTML report downloads for each run, and an optional **CRM
+webhook** field.
 
 Runs are stored in SQLite (`lotwalk.db` by default, override with
 `LOTWALK_DB`). The sidebar shows recent runs and lifetime confirmation stats;
@@ -103,16 +104,22 @@ docker run --rm -p 8000:8000 -v lotwalk-data:/data lotwalk
 | --- | --- | --- |
 | `--file` | – | text file of URLs, one per line (`#` comments allowed) |
 | `--json PATH` | – | write full per-URL results as JSON |
+| `--report PATH` | – | write a self-contained HTML report |
 | `--headed` | headless | show the browser window |
 | `--dry-run` | off | locate and fill the form, but do not submit |
 | `--timeout SECONDS` | 45 | per-action timeout |
 | `--retries N` | 1 | retry a URL if it fails before the inquiry stage |
 | `--no-block-ads` | off | load ads/trackers instead of blocking them |
-| `--screenshot-dir DIR` | `runs` | failure screenshots / optional HTML |
-| `--keep-html` | off | save the page HTML when a URL fails |
+| `--screenshot-dir DIR` | `runs` | failure artifacts directory |
+| `--no-trace` | off | do not record a Playwright trace on failure |
+| `--no-html` | off | do not save page HTML on failure |
 | `--email`, `--phone`, `--name` | test values | override the test lead data |
 | `--webhook URL` | – | POST confirmed leads as JSON to a CRM webhook |
 | `--quiet` | off | suppress progress logging |
+
+Every failed URL writes a screenshot, the page HTML, a Playwright trace and
+(when the browser emitted any) a console/network log into `runs/<timestamp>/`.
+Open a trace with `playwright show-trace runs/.../trace.zip`.
 
 Test lead defaults: `Test Lead`, `testlead@example.com`, `3125550100`,
 ZIP `60601`, state `IL`.
@@ -159,7 +166,7 @@ tagged with temporary attributes so clicks/fills don't race DOM mutations).
 
 ## Verification
 
-### Unit tests (25)
+### Unit tests (28)
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py"
@@ -201,25 +208,14 @@ The full suite also runs in GitHub Actions on every push
 ### Real dealership homepages (dry run)
 
 On 2026-12-10, the tool was run with `--dry-run` against live dealership sites
-(no inquiries were sent). It reached a vehicle details page **and located a
-fillable inquiry form** on 7 of 8 real dealership homepages:
+(no inquiries were sent). **8 of 11 real dealership homepages reached a
+vehicle details page and a fillable inquiry form** (73%, against a 7/10
+evaluation target). One was blocked by a Cloudflare challenge and two opened a
+vehicle but exposed no fillable inquiry form.
 
-| Homepage | Platform style encountered |
-| --- | --- |
-| `https://www.koons.com` | multi-step CTA flow (`I'm Interested` → option → Continue) |
-| `https://www.kunescountry.com` | redirect to `shopkunes.com`, VIN URLs |
-| `https://www.gurleyleep.com` | model listing → vehicle, modal form |
-| `https://www.bommarito.com` | Dealer.com-style VDP, Bootstrap modal |
-| `https://www.morries.com` | JSON-LD vehicle URL, no-href CTA anchor |
-| `https://www.lafontaine.com` | redirect to `familydeal.com`, Dealer.com-style flow |
-| `https://www.friendlyford.com` | Dealer.com-style VDP, test-drive lead form |
-| `https://www.hawkauto.com` | Cloudflare bot challenge - correctly reported as `CAPTCHA_BLOCKED` |
-
-Five other domains reached during the sweep were not real dealerships:
-`serramonte.com`, `napletonford.com`, `shermanauto.com` and `ryanauto.com`
-are parked/for-sale domains (correctly rejected), and `continentalautos.com`
-redirected to an unrelated retail site (the run times out and reports
-`NO_INVENTORY_LINK`).
+The full per-site breakdown, including rejected parked/unrelated domains and
+sites that returned HTTP 403 at the network edge, is in
+[docs/SITE_MATRIX.md](docs/SITE_MATRIX.md).
 
 Real sites were intentionally not submitted to: sending live leads to real
 dealerships is a side effect we avoided. Full submit-and-confirm behaviour is
@@ -257,6 +253,7 @@ lotwalk/
   inquiry.py      form discovery, field filling, submit, confirmation
   heuristics.py   pure scoring/classification functions
   browser.py      Playwright helpers (navigation, overlays, anchors)
+  report.py       self-contained HTML report
   webhook.py      optional CRM lead delivery
   store.py        SQLite run history and aggregate stats
   demo_site.py    eight-variant local dealership website + mock CRM endpoint
@@ -269,8 +266,10 @@ tests/
   web_check.py    end-to-end verification of the web UI, history and stats
   test_heuristics.py
   test_store.py
+  test_report.py
 docs/
   DESIGN.md       architecture, tradeoffs, verification and demo script
+  SITE_MATRIX.md  real dealership sweep results and failure classes
 .github/workflows/
   ci.yml          unit + mock + web checks on every push
 Dockerfile        optional container image for the UI

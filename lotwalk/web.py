@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .config import Config
+from .report import build_report
 from .runner import run_batch
 from .store import Store
 
@@ -293,6 +294,22 @@ def get_job(job_id: str) -> dict:
 @app.get("/api/history")
 def history(limit: int = 20) -> dict:
     return {"jobs": STORE.list_jobs(limit=max(1, min(limit, 100)))}
+
+
+@app.get("/api/jobs/{job_id}/report", response_class=HTMLResponse)
+def job_report(job_id: str) -> str:
+    with LOCK:
+        job = JOBS.get(job_id)
+        payload = _serialize(job) if job else None
+    if payload is None:
+        payload = STORE.get_job(job_id)
+    if not payload:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return build_report(
+        payload.get("results", []),
+        title=f"LOTWALK report {job_id}",
+        dry_run=bool(payload.get("dry_run")),
+    )
 
 
 @app.get("/api/stats")

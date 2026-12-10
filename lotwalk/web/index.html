@@ -442,8 +442,10 @@ function renderDownload(job) {
   if (!job.results || !job.results.length) { downloadEl.innerHTML = ""; return; }
   const data = "data:application/json;charset=utf-8," +
     encodeURIComponent(JSON.stringify(job.results, null, 2));
-  downloadEl.innerHTML = "<a class='download' download='lotwalk-" + escapeHtml(job.id) +
-    ".json' href='" + data + "'>Download results (JSON)</a>";
+  const id = encodeURIComponent(job.id);
+  downloadEl.innerHTML =
+    "<a class='download' download='lotwalk-" + escapeHtml(job.id) + ".json' href='" + data + "'>Download results (JSON)</a> " +
+    "<a class='download' download='lotwalk-report-" + escapeHtml(job.id) + ".html' href='/api/jobs/" + id + "/report'>Download report (HTML)</a>";
 }
 
 async function refreshSidebar() {

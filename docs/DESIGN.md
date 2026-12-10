@@ -50,6 +50,10 @@ batch continues and the result records which stage failed and why.
 - Bot interstitials are waited out for up to 15 seconds, then reported.
 - Inventory cards that render late are waited for, and visible links are
   preferred over hidden footer/cross-sell links.
+- Every failed URL keeps a screenshot, the page HTML, a Playwright trace and a
+  console/network log, so a dealer-site failure can be diagnosed after the
+  fact. `--report` (and the UI's report download) renders a self-contained
+  HTML report with embedded screenshots.
 
 ### Link scoring
 
@@ -160,9 +164,10 @@ end to end.
    confirmed leads.
 3. **Web UI** (`tests/web_check.py`): starts the mock dealer and uvicorn,
    creates a job over HTTP, polls it to completion, and checks history/stats.
-4. **Real dealerships** (dry run): 7 of 8 live dealership homepages reached a
-   vehicle and a fillable form on 2026-12-10; the eighth was a Cloudflare bot
-   challenge, reported as `CAPTCHA_BLOCKED`. No real inquiries were submitted.
+4. **Real dealerships** (dry run): 8 of 11 live dealership homepages reached a
+   vehicle and a fillable form on 2026-12-10; one was a Cloudflare bot
+   challenge (`CAPTCHA_BLOCKED`) and two exposed no fillable form. No real
+   inquiries were submitted. Per-site details are in `docs/SITE_MATRIX.md`.
 
 ## Known limitations and next steps
 

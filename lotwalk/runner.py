@@ -21,6 +21,7 @@ from .browser import (
 )
 from .config import Config
 from .discovery import open_new_inventory, open_vehicle
+from .heuristics import same_site
 from .inquiry import submit_inquiry
 from .models import (
     CAPTCHA,
@@ -87,6 +88,40 @@ def run_one(browser, homepage: str, cfg: Config) -> InquiryResult:
     context = new_context(browser, cfg)
     page = context.new_page()
     run_dir = cfg.screenshot_dir / time.strftime("%Y%m%d-%H%M%S") / timestamp_slug(homepage)
+    events: list[str] = []
+
+    def record(line: str) -> None:
+        if len(events) < 500:
+            events.append(line)
+
+    def on_console(message) -> None:
+        try:
+            record(f"[console:{message.type}] {message.text}")
+        except Exception:
+            pass
+
+    def on_pageerror(error) -> None:
+        record(f"[pageerror] {error}")
+
+    def on_requestfailed(request) -> None:
+        try:
+            if same_site(homepage, request.url):
+                record(f"[requestfailed] {request.url} {request.failure}")
+        except Exception:
+            pass
+
+    try:
+        page.on("console", on_console)
+        page.on("pageerror", on_pageerror)
+        page.on("requestfailed", on_requestfailed)
+    except Exception:
+        pass
+
+    if cfg.trace:
+        try:
+            context.tracing.start(screenshots=True, snapshots=True, sources=True)
+        except Exception:
+            log.debug("could not start tracing", exc_info=True)
 
     log.info("---- %s ----", homepage)
     try:
@@ -138,11 +173,32 @@ def run_one(browser, homepage: str, cfg: Config) -> InquiryResult:
     finally:
         result.final_url = page.url
         result.duration_s = timer.elapsed
-        if result.status not in {SUCCESS, DRY_RUN}:
-            shot = take_screenshot(page, run_dir / "failure.png")
-            result.screenshot = shot
+        try:
+            run_dir.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        failed = result.status not in {SUCCESS, DRY_RUN}
+        if failed:
+            result.screenshot = take_screenshot(page, run_dir / "failure.png")
             if cfg.keep_html:
-                save_html(page, run_dir / "failure.html")
+                result.html_dump = save_html(page, run_dir / "failure.html")
+            if events:
+                log_path = run_dir / "failure.log"
+                try:
+                    log_path.write_text("\n".join(events), encoding="utf-8", errors="ignore")
+                    result.events_log = str(log_path)
+                except Exception:
+                    pass
+        if cfg.trace:
+            try:
+                if failed:
+                    trace_path = run_dir / "trace.zip"
+                    context.tracing.stop(path=str(trace_path))
+                    result.trace = str(trace_path)
+                else:
+                    context.tracing.stop()
+            except Exception:
+                log.debug("could not stop tracing", exc_info=True)
         try:
             context.close()
         except Exception:

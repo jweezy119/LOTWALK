@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .config import Config
 from .models import DRY_RUN, SUCCESS
+from .report import build_report
 from .runner import run_batch
 
 
@@ -24,6 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("urls", nargs="*", help="Dealership homepage URLs")
     parser.add_argument("--file", help="Text file with one URL per line")
     parser.add_argument("--json", dest="json_path", help="Write machine-readable results here")
+    parser.add_argument("--report", dest="report_path", help="Write a self-contained HTML report here")
     parser.add_argument("--headed", action="store_true", help="Show the browser window")
     parser.add_argument("--dry-run", action="store_true", help="Stop before submitting the form")
     parser.add_argument("--timeout", type=int, default=45, help="Per-action timeout in seconds")
@@ -37,6 +39,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-block-ads",
         action="store_true",
         help="Load ads/trackers instead of blocking them (debugging)",
+    )
+    parser.add_argument(
+        "--no-trace",
+        action="store_true",
+        help="Do not record a Playwright trace on failure",
+    )
+    parser.add_argument(
+        "--no-html",
+        action="store_true",
+        help="Do not save the page HTML on failure",
     )
     parser.add_argument("--screenshot-dir", default="runs", help="Where failure screenshots go")
     parser.add_argument("--keep-html", action="store_true", help="Save page HTML on failure")
@@ -114,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         retries=max(0, args.retries),
         block_ads=not args.no_block_ads,
         screenshot_dir=Path(args.screenshot_dir),
-        keep_html=args.keep_html,
+        keep_html=not args.no_html,
+        trace=not args.no_trace,
         webhook_url=args.webhook,
         email=args.email,
         phone=args.phone,
@@ -141,6 +154,12 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps([r.to_dict() for r in results], indent=2), encoding="utf-8"
         )
         print(f"JSON written to {args.json_path}")
+
+    if args.report_path:
+        Path(args.report_path).write_text(
+            build_report(results, dry_run=cfg.dry_run), encoding="utf-8"
+        )
+        print(f"HTML report written to {args.report_path}")
 
     if args.dry_run:
         return 0 if dry == len(results) else 1

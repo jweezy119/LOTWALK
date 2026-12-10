@@ -66,6 +66,9 @@ def main() -> int:
         result = state["results"][0]
         assert result["status"] == "SUCCESS", f"result was {result['status']}: {result['error']}"
 
+        status, body = request(f"/api/jobs/{job_id}/report")
+        assert status == 200 and b"LOTWALK" in body, "HTML report endpoint failed"
+
         # The demo endpoint starts the built-in mock dealerships and runs three.
         _, body = request("/api/demo", {})
         demo_id = json.loads(body)["id"]

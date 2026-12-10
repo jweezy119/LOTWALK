@@ -310,9 +310,15 @@ def looks_like_vehicle(page: Page) -> bool:
     )
     if url_match:
         return True
+    specific_count = len(_specific_vehicle_links(page))
     if has_email_field and (has_cta or has_vin or has_price):
-        return True
+        if specific_count < 5:
+            return True
     if has_vin and has_cta:
+        # A listing page shows many specific vehicle links; a details page
+        # normally has zero or a small "similar vehicles" carousel.
+        if specific_count >= 5:
+            return False
         # A listing page can show a VIN and CTAs in every card; reject it when
         # it clearly presents a result set.
         anchors = collect_anchors(page)
