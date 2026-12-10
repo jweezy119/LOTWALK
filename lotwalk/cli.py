@@ -27,6 +27,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--headed", action="store_true", help="Show the browser window")
     parser.add_argument("--dry-run", action="store_true", help="Stop before submitting the form")
     parser.add_argument("--timeout", type=int, default=45, help="Per-action timeout in seconds")
+    parser.add_argument(
+        "--retries",
+        type=int,
+        default=1,
+        help="Retry a URL if it fails before the inquiry stage (default 1)",
+    )
+    parser.add_argument(
+        "--no-block-ads",
+        action="store_true",
+        help="Load ads/trackers instead of blocking them (debugging)",
+    )
     parser.add_argument("--screenshot-dir", default="runs", help="Where failure screenshots go")
     parser.add_argument("--keep-html", action="store_true", help="Save page HTML on failure")
     parser.add_argument("--email", default="testlead@example.com", help="Test lead email")
@@ -100,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
         timeout_ms=args.timeout * 1000,
         nav_timeout_ms=min(args.timeout * 1000, 45_000),
         dry_run=args.dry_run,
+        retries=max(0, args.retries),
+        block_ads=not args.no_block_ads,
         screenshot_dir=Path(args.screenshot_dir),
         keep_html=args.keep_html,
         webhook_url=args.webhook,

@@ -55,6 +55,19 @@
   }
   button:hover:not(:disabled) { background: var(--accent-dark); }
   button:disabled { opacity: .55; cursor: not-allowed; }
+  .button-row { display: flex; gap: 8px; }
+  .button-row button { flex: 1; }
+  button.secondary { background: #e8eef7; color: #0b3a82; }
+  button.secondary:hover:not(:disabled) { background: #d8e3f7; }
+  .lead { margin-top: 14px; }
+  .lead summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .lead label:first-of-type { margin-top: 10px; }
+  .download {
+    display: inline-block; margin-top: 12px; padding: 7px 12px; border-radius: 7px;
+    background: #eef2f6; color: var(--ink); font-size: 13px; font-weight: 600;
+    text-decoration: none; border: 1px solid var(--line);
+  }
+  .download:hover { background: #e2e8ef; }
   .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
   .statusbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
   .badge { border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; letter-spacing: .5px; background: #eef2f6; color: var(--muted); }
@@ -104,7 +117,7 @@
 <body>
 <header>
   <h1>LOTWALK</h1>
-  <span>Dealership new-vehicle inquiry runner</span>
+  <span>Dealership lead-capture smoke tests - prove the inquiry form actually accepts a lead</span>
 </header>
 <main>
   <section class="panel">
@@ -121,8 +134,20 @@
     </div>
     <label for="webhook">CRM webhook (optional)</label>
     <input type="text" id="webhook" placeholder="https://crm.example.com/leads">
-    <button id="run">Run LOTWALK</button>
-    <p class="hint">Runs headless in the background. Up to 10 URLs per run; jobs are processed one at a time.</p>
+    <details class="lead">
+      <summary>Lead details</summary>
+      <label for="lead-name">Customer name</label>
+      <input type="text" id="lead-name" value="Test Lead">
+      <label for="lead-email">Email</label>
+      <input type="text" id="lead-email" value="testlead@example.com">
+      <label for="lead-phone">Phone</label>
+      <input type="text" id="lead-phone" value="3125550100">
+    </details>
+    <div class="button-row">
+      <button id="run">Run LOTWALK</button>
+      <button id="demo" class="secondary">Try demo</button>
+    </div>
+    <p class="hint">Runs headless in the background. Up to 10 URLs per run; jobs are processed one at a time. The demo runs three built-in mock dealerships.</p>
 
     <h2 style="margin-top:22px">Recent runs</h2>
     <div id="history" class="history"><div class="empty">No runs yet.</div></div>
@@ -137,6 +162,7 @@
       <span id="stats" class="summary"></span>
     </div>
     <div id="log" class="log">Waiting for a run...</div>
+    <div id="download"></div>
     <div id="results" class="results"></div>
   </section>
 </main>
@@ -144,13 +170,15 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const urlsEl = $("urls"), dryEl = $("dry-run"), timeoutEl = $("timeout"), webhookEl = $("webhook");
-const runBtn = $("run"), badgeEl = $("badge"), elapsedEl = $("elapsed");
+const leadNameEl = $("lead-name"), leadEmailEl = $("lead-email"), leadPhoneEl = $("lead-phone");
+const runBtn = $("run"), demoBtn = $("demo"), badgeEl = $("badge"), elapsedEl = $("elapsed");
 const summaryEl = $("summary"), logEl = $("log"), resultsEl = $("results");
-const historyEl = $("history"), statsEl = $("stats");
+const historyEl = $("history"), statsEl = $("stats"), downloadEl = $("download");
 
 let jobId = null;
 let ticker = null;
 let startedAt = null;
+let lastJob = null;
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -162,12 +190,9 @@ function setElapsed() {
   elapsedEl.textContent = seconds.toFixed(1) + "s";
 }
 
-async function startRun() {
-  const urls = urlsEl.value.split(/\n/).map((line) => line.trim()).filter(Boolean);
-  if (!urls.length) { urlsEl.focus(); return; }
-
-  runBtn.disabled = true;
+function resetView() {
   resultsEl.innerHTML = "";
+  downloadEl.innerHTML = "";
   logEl.textContent = "Starting...";
   summaryEl.textContent = "";
   badgeEl.textContent = "queued";
@@ -176,18 +201,19 @@ async function startRun() {
   setElapsed();
   clearInterval(ticker);
   ticker = setInterval(setElapsed, 100);
+}
 
+async function beginRun(endpoint, payload) {
+  runBtn.disabled = true;
+  demoBtn.disabled = true;
+  resetView();
   try {
-    const response = await fetch("/api/jobs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        urls,
-        dry_run: dryEl.checked,
-        timeout: Number(timeoutEl.value) || 45,
-        webhook: webhookEl.value.trim(),
-      }),
-    });
+    const options = { method: "POST" };
+    if (payload !== null) {
+      options.headers = { "Content-Type": "application/json" };
+      options.body = JSON.stringify(payload);
+    }
+    const response = await fetch(endpoint, options);
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
       throw new Error(detail.detail || ("HTTP " + response.status));
@@ -198,6 +224,24 @@ async function startRun() {
   } catch (error) {
     failRun(error);
   }
+}
+
+function startRun() {
+  const urls = urlsEl.value.split(/\n/).map((line) => line.trim()).filter(Boolean);
+  if (!urls.length) { urlsEl.focus(); return; }
+  beginRun("/api/jobs", {
+    urls,
+    dry_run: dryEl.checked,
+    timeout: Number(timeoutEl.value) || 45,
+    webhook: webhookEl.value.trim(),
+    name: leadNameEl.value.trim() || "Test Lead",
+    email: leadEmailEl.value.trim() || "testlead@example.com",
+    phone: leadPhoneEl.value.trim() || "3125550100",
+  });
+}
+
+function startDemo() {
+  beginRun("/api/demo", null);
 }
 
 async function poll() {
@@ -218,32 +262,49 @@ async function poll() {
 }
 
 function render(job) {
+  lastJob = job;
   badgeEl.textContent = job.status;
   badgeEl.className = "badge " + (job.status === "running" || job.status === "queued" ? "running" : job.status);
   logEl.textContent = job.log && job.log.length ? job.log.join("\n") : "Waiting for output...";
   logEl.scrollTop = logEl.scrollHeight;
   elapsedEl.textContent = duration(job);
+  if (job.status === "running" || job.status === "queued") {
+    const progress = job.total ? job.completed + "/" + job.total : "";
+    summaryEl.textContent = [progress, job.current_url].filter(Boolean).join(" - ");
+  }
   if (job.results && job.results.length) renderResults(job);
+  renderDownload(job);
+}
+
+function renderDownload(job) {
+  if (!job.results || !job.results.length) { downloadEl.innerHTML = ""; return; }
+  const data = "data:application/json;charset=utf-8," +
+    encodeURIComponent(JSON.stringify(job.results, null, 2));
+  downloadEl.innerHTML = "<a class='download' download='lotwalk-" + escapeHtml(job.id) +
+    ".json' href='" + data + "'>Download results (JSON)</a>";
 }
 
 function finishRun(job) {
   clearInterval(ticker);
   runBtn.disabled = false;
+  demoBtn.disabled = false;
   render(job);
   if (job.status === "error") {
     summaryEl.textContent = job.error || "Run failed";
     return;
   }
   const ok = job.results.filter((r) => r.status === "SUCCESS" || r.status === "DRY_RUN").length;
-  summaryEl.textContent = job.dry_run
+  const prefix = job.demo ? "Demo - " : "";
+  summaryEl.textContent = prefix + (job.dry_run
     ? ok + "/" + job.results.length + " form-ready (nothing submitted)"
-    : ok + "/" + job.results.length + " confirmed";
+    : ok + "/" + job.results.length + " confirmed");
   refreshSidebar();
 }
 
 function failRun(error) {
   clearInterval(ticker);
   runBtn.disabled = false;
+  demoBtn.disabled = false;
   badgeEl.textContent = "error";
   badgeEl.className = "badge error";
   summaryEl.textContent = String(error.message || error);
@@ -344,6 +405,7 @@ historyEl.addEventListener("click", (event) => {
 });
 
 runBtn.addEventListener("click", startRun);
+demoBtn.addEventListener("click", startDemo);
 urlsEl.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key === "Enter") startRun();
 });

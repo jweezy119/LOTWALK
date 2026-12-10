@@ -388,6 +388,48 @@ def launch(playwright, cfg: Config):
     return browser
 
 
+_BLOCKED_URL_PARTS = (
+    "doubleclick.net",
+    "googlesyndication.com",
+    "google-analytics.com",
+    "googletagmanager.com",
+    "facebook.net",
+    "connect.facebook.net",
+    "hotjar.com",
+    "segment.io",
+    "mixpanel.com",
+    "criteo",
+    "adnxs.com",
+    "rubiconproject.com",
+    "pubmatic.com",
+    "casalemedia.com",
+    "taboola.com",
+    "outbrain.com",
+    "tiktok.com",
+    "snapchat.com",
+    "bat.bing.com",
+    "clarity.ms",
+    "cloudflareinsights.com",
+    "newrelic.com",
+    "nr-data.net",
+)
+
+
+def _route_request(route) -> None:
+    """Abort ads/trackers and media; everything else loads normally."""
+    try:
+        url = route.request.url.lower()
+        if route.request.resource_type == "media" or any(part in url for part in _BLOCKED_URL_PARTS):
+            route.abort()
+        else:
+            route.continue_()
+    except Exception:
+        try:
+            route.continue_()
+        except Exception:
+            pass
+
+
 def new_context(browser, cfg: Config) -> BrowserContext:
     context = browser.new_context(
         user_agent=cfg.user_agent,
@@ -397,6 +439,8 @@ def new_context(browser, cfg: Config) -> BrowserContext:
         ignore_https_errors=True,
         java_script_enabled=True,
     )
+    if cfg.block_ads:
+        context.route("**/*", _route_request)
     context.add_init_script(
         """
         Object.defineProperty(navigator, 'webdriver', {get: () => undefined});

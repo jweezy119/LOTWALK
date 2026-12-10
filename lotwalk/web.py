@@ -44,10 +44,17 @@ class Job:
     dry_run: bool
     timeout: int
     webhook: str = ""
+    name: str = "Test Lead"
+    email: str = "testlead@example.com"
+    phone: str = "3125550100"
+    demo: bool = False
     status: str = "queued"  # queued | running | done | error
     created_at: float = field(default_factory=time.time)
     started_at: float | None = None
     finished_at: float | None = None
+    completed: int = 0
+    total: int = 0
+    current_url: str = ""
     results: list[dict] = field(default_factory=list)
     error: str = ""
     log: list[str] = field(default_factory=list)
@@ -84,10 +91,17 @@ def _serialize(job: Job) -> dict:
         "dry_run": job.dry_run,
         "timeout": job.timeout,
         "webhook": job.webhook,
+        "name": job.name,
+        "email": job.email,
+        "phone": job.phone,
+        "demo": job.demo,
         "status": job.status,
         "created_at": job.created_at,
         "started_at": job.started_at,
         "finished_at": job.finished_at,
+        "completed": job.completed,
+        "total": job.total,
+        "current_url": job.current_url,
         "results": job.results,
         "error": job.error,
         "log": list(job.log),
@@ -107,12 +121,20 @@ def _run_job(job_id: str) -> None:
             return
         job.status = "running"
         job.started_at = time.time()
+        job.current_url = job.urls[0] if job.urls else ""
     _persist(job)
 
     handler = _JobLogHandler(job)
     logger = logging.getLogger("lotwalk")
     logger.addHandler(handler)
+
+    def progress(result, index: int, total: int) -> None:
+        with LOCK:
+            job.completed = index + 1
+            job.current_url = job.urls[index + 1] if index + 1 < total else ""
+
     try:
+        parts = job.name.split()
         cfg = Config(
             headless=True,
             timeout_ms=job.timeout * 1000,
@@ -120,12 +142,18 @@ def _run_job(job_id: str) -> None:
             dry_run=job.dry_run,
             screenshot_dir=RUNS_DIR,
             webhook_url=job.webhook,
+            full_name=job.name,
+            first_name=parts[0] if parts else "Test",
+            last_name=" ".join(parts[1:]) if len(parts) > 1 else "Lead",
+            email=job.email,
+            phone=job.phone,
         )
-        results = run_batch(job.urls, cfg)
+        results = run_batch(job.urls, cfg, on_result=progress)
         payloads = [result.to_dict() for result in results]
         with LOCK:
             job.results = payloads
             job.status = "done"
+            job.current_url = ""
         STORE.add_results(job.id, payloads)
     except Exception as exc:  # noqa: BLE001 - surface any failure to the UI
         with LOCK:
@@ -139,6 +167,25 @@ def _run_job(job_id: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Demo dealership (the mock site, started on demand)
+# ---------------------------------------------------------------------------
+
+_DEMO_LOCK = threading.Lock()
+_DEMO_SERVER = None
+_DEMO_BASE = ""
+
+
+def _ensure_demo() -> str:
+    global _DEMO_SERVER, _DEMO_BASE
+    with _DEMO_LOCK:
+        if _DEMO_SERVER is None:
+            from .demo_site import start
+
+            _DEMO_SERVER, _DEMO_BASE = start()
+    return _DEMO_BASE
+
+
+# ---------------------------------------------------------------------------
 # API
 # ---------------------------------------------------------------------------
 
@@ -147,6 +194,9 @@ class JobRequest(BaseModel):
     dry_run: bool = False
     timeout: int = 45
     webhook: str = ""
+    name: str = "Test Lead"
+    email: str = "testlead@example.com"
+    phone: str = "3125550100"
 
 
 def _normalize_urls(urls: list[str]) -> list[str]:
@@ -159,6 +209,35 @@ def _normalize_urls(urls: list[str]) -> list[str]:
             url = "https://" + url
         cleaned.append(url)
     return cleaned
+
+
+def _submit_job(
+    urls: list[str],
+    dry_run: bool,
+    timeout: int,
+    webhook: str = "",
+    name: str = "Test Lead",
+    email: str = "testlead@example.com",
+    phone: str = "3125550100",
+    demo: bool = False,
+) -> Job:
+    job = Job(
+        id=uuid.uuid4().hex[:12],
+        urls=urls,
+        dry_run=dry_run,
+        timeout=max(10, min(timeout, 120)),
+        webhook=(webhook or "").strip(),
+        name=(name or "Test Lead").strip() or "Test Lead",
+        email=(email or "testlead@example.com").strip(),
+        phone=(phone or "3125550100").strip(),
+        demo=demo,
+        total=len(urls),
+    )
+    with LOCK:
+        JOBS[job.id] = job
+    _persist(job)
+    EXECUTOR.submit(_run_job, job.id)
+    return job
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -178,18 +257,25 @@ def create_job(request: JobRequest) -> dict:
         raise HTTPException(status_code=400, detail="No valid URLs given")
     if len(urls) > 10:
         raise HTTPException(status_code=400, detail="At most 10 URLs per run")
-    job = Job(
-        id=uuid.uuid4().hex[:12],
-        urls=urls,
+    job = _submit_job(
+        urls,
         dry_run=request.dry_run,
-        timeout=max(10, min(request.timeout, 120)),
-        webhook=(request.webhook or "").strip(),
+        timeout=request.timeout,
+        webhook=request.webhook,
+        name=request.name,
+        email=request.email,
+        phone=request.phone,
     )
-    with LOCK:
-        JOBS[job.id] = job
-    _persist(job)
-    EXECUTOR.submit(_run_job, job.id)
     return {"id": job.id}
+
+
+@app.post("/api/demo")
+def demo() -> dict:
+    """Run three mock dealerships, including the shadow-DOM one."""
+    base = _ensure_demo()
+    urls = [f"{base}/v1/", f"{base}/v2/", f"{base}/v8/"]
+    job = _submit_job(urls, dry_run=False, timeout=45, demo=True)
+    return {"id": job.id, "urls": urls}
 
 
 @app.get("/api/jobs/{job_id}")

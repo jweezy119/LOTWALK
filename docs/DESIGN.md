@@ -15,6 +15,15 @@ Constraints that shaped the design:
 - Dealership sites vary wildly (different platforms, JS frameworks, iframes,
   modal forms, consent banners, bot protection), so partial failure is normal.
 
+## Product framing
+
+LOTWALK is a lead-capture smoke test for dealership websites. A BDC depends on
+inquiry forms delivering leads; a broken form is invisible until a customer is
+lost. LOTWALK walks the path a customer would, submits a clearly marked test
+lead, and reports whether the store confirmed it. The CLI is the primary
+interface; the local web UI exists so the result can be shown to non-technical
+teammates, with a one-click demo that uses built-in mock dealerships.
+
 ## Pipeline
 
 ```
@@ -29,6 +38,18 @@ homepage
 
 Every stage returns `(page, ok, detail)`. A failure stops that URL only; the
 batch continues and the result records which stage failed and why.
+
+### Reliability mechanics
+
+- Ad/tracker hosts and media requests are aborted: pages load faster and
+  third-party scripts interfere less.
+- A URL that fails before any inquiry attempt is retried once. Failures after
+  a submit are never retried, to avoid duplicate leads.
+- Scanned elements get temporary markers so clicks and fills survive DOM
+  re-renders.
+- Bot interstitials are waited out for up to 15 seconds, then reported.
+- Inventory cards that render late are waited for, and visible links are
+  preferred over hidden footer/cross-sell links.
 
 ### Link scoring
 
@@ -87,7 +108,9 @@ successes. This matters: a form that silently rejects a lead must not count.
 
 `lotwalk/web.py` is an optional FastAPI app. Jobs run in a single background
 worker (Playwright is heavy; serial execution keeps runs isolated), and the page
-polls `/api/jobs/{id}` for progress.
+polls `/api/jobs/{id}` for progress. The UI supports lead-detail overrides,
+live per-URL progress, a JSON download, run history and a one-click demo backed
+by `lotwalk/demo_site.py`.
 
 SQLite (`lotwalk/store.py`) keeps run history so the UI survives restarts:
 
@@ -129,7 +152,7 @@ end to end.
 1. **Unit tests** (`tests/test_heuristics.py`, `tests/test_store.py`): scoring,
    field classification, confirmation/error/CAPTCHA detection, SQLite CRUD and
    aggregates.
-2. **Mock dealership** (`tests/mock_site.py`): eight deliberately different
+2. **Mock dealership** (`lotwalk/demo_site.py`): eight deliberately different
    sites - plain POST form, JS modal + toast, iframe form, cookie banner +
    generic inventory + New tab + consent, CAPTCHA, no inventory link, hover-only
    inventory link, and shadow-DOM card + form. `tests/mock_check.py` asserts

@@ -13,6 +13,11 @@ Given a dealership homepage URL, this command-line tool:
 It is a deterministic Playwright script. **It makes zero LLM calls** and does not
 contain any dealership-specific URLs or selectors.
 
+For a BDC team, a broken inquiry form is a silent lost lead. LOTWALK works as a
+lead-capture smoke test: point it at a store's homepage, submit a clearly
+marked test lead, and get a pass/fail with evidence - inventory reached, form
+found, submission confirmed.
+
 ## Requirements
 
 - Python 3.10+
@@ -60,6 +65,11 @@ job's log and per-URL result cards update live. Jobs run one at a time in the
 background; the page polls for progress. Use `--host`/`--port` to change where
 it listens.
 
+**Try demo** starts three built-in mock dealerships (including a shadow-DOM
+site) and runs them end to end, so the product can be shown without network
+access or real dealerships. The UI also has lead-detail fields, live per-URL
+progress, a JSON download for each run, and an optional **CRM webhook** field.
+
 Runs are stored in SQLite (`lotwalk.db` by default, override with
 `LOTWALK_DB`). The sidebar shows recent runs and lifetime confirmation stats;
 click a past run to reload its results. An optional **CRM webhook** field sends
@@ -96,6 +106,8 @@ docker run --rm -p 8000:8000 -v lotwalk-data:/data lotwalk
 | `--headed` | headless | show the browser window |
 | `--dry-run` | off | locate and fill the form, but do not submit |
 | `--timeout SECONDS` | 45 | per-action timeout |
+| `--retries N` | 1 | retry a URL if it fails before the inquiry stage |
+| `--no-block-ads` | off | load ads/trackers instead of blocking them |
 | `--screenshot-dir DIR` | `runs` | failure screenshots / optional HTML |
 | `--keep-html` | off | save the page HTML when a URL fails |
 | `--email`, `--phone`, `--name` | test values | override the test lead data |
@@ -163,7 +175,7 @@ storage with aggregate stats.
 python tests/mock_check.py
 ```
 
-`tests/mock_site.py` serves eight deliberately different fake dealerships:
+`lotwalk/demo_site.py` serves eight deliberately different fake dealerships:
 server-rendered form → thank-you page; JS navigation + modal + toast; form in
 an iframe; cookie banner + new-tab nav + generic inventory + New tab +
 first/last name + state select + required consent; a CAPTCHA site; a site with
@@ -176,7 +188,8 @@ same run posts confirmed leads to the mock CRM endpoint and asserts that the
 webhook received exactly the confirmed submissions.
 
 The web UI has its own end-to-end check (starts the mock dealer and uvicorn,
-creates a job, polls it to completion, then checks history and stats):
+creates a job, runs the three-site demo, polls both to completion, then checks
+history and stats):
 
 ```bash
 python tests/web_check.py
@@ -246,12 +259,12 @@ lotwalk/
   browser.py      Playwright helpers (navigation, overlays, anchors)
   webhook.py      optional CRM lead delivery
   store.py        SQLite run history and aggregate stats
+  demo_site.py    eight-variant local dealership website + mock CRM endpoint
   web.py          optional FastAPI backend for the local web UI
   web/index.html  single-page frontend (no build step, no external deps)
   config.py       runtime configuration and test lead data
   models.py       result/status types
 tests/
-  mock_site.py    eight-variant local dealership website + mock CRM endpoint
   mock_check.py   end-to-end verification against the mock site
   web_check.py    end-to-end verification of the web UI, history and stats
   test_heuristics.py

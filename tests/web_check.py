@@ -20,7 +20,7 @@ os.environ.setdefault("LOTWALK_DB", str(Path(tempfile.mkdtemp()) / "lotwalk-test
 import uvicorn  # noqa: E402
 
 from lotwalk.web import app  # noqa: E402
-from tests.mock_site import start  # noqa: E402
+from lotwalk.demo_site import start  # noqa: E402
 
 
 def main() -> int:
@@ -43,37 +43,48 @@ def main() -> int:
             body = response.read()
             return response.status, body
 
-    try:
-        status, body = request("/")
-        assert status == 200 and b"LOTWALK" in body, "index page did not render"
-
-        _, body = request("/api/jobs", {"urls": [mock_base + "/v1/"], "timeout": 30})
-        job_id = json.loads(body)["id"]
-
-        deadline = time.time() + 120
-        state = {}
+    def wait_job(job_id: str, timeout: int = 180) -> dict:
+        deadline = time.time() + timeout
+        state: dict = {}
         while time.time() < deadline:
             _, body = request(f"/api/jobs/{job_id}")
             state = json.loads(body)
             if state["status"] in {"done", "error"}:
                 break
             time.sleep(1)
+        return state
 
+    try:
+        status, body = request("/")
+        assert status == 200 and b"LOTWALK" in body, "index page did not render"
+
+        _, body = request("/api/jobs", {"urls": [mock_base + "/v1/"], "timeout": 30})
+        job_id = json.loads(body)["id"]
+        state = wait_job(job_id)
         assert state.get("status") == "done", f"job ended as {state.get('status')}: {state.get('error')}"
         assert state["results"], "job returned no results"
         result = state["results"][0]
         assert result["status"] == "SUCCESS", f"result was {result['status']}: {result['error']}"
 
+        # The demo endpoint starts the built-in mock dealerships and runs three.
+        _, body = request("/api/demo", {})
+        demo_id = json.loads(body)["id"]
+        demo_state = wait_job(demo_id)
+        assert demo_state.get("status") == "done", f"demo ended as {demo_state.get('status')}: {demo_state.get('error')}"
+        assert len(demo_state["results"]) == 3, "demo did not run three sites"
+        demo_statuses = [item["status"] for item in demo_state["results"]]
+        assert all(status == "SUCCESS" for status in demo_statuses), f"demo results: {demo_statuses}"
+
         _, body = request("/api/history")
         history = json.loads(body)["jobs"]
-        assert history and history[0]["id"] == job_id, "job missing from history"
+        assert any(job["id"] == job_id for job in history), "job missing from history"
         _, body = request("/api/stats")
         stats = json.loads(body)
-        assert stats["confirmed"] >= 1, f"unexpected stats: {stats}"
+        assert stats["confirmed"] >= 4, f"unexpected stats: {stats}"
 
         print(
             f"web check passed: {result['status']} - {result['confirmation']} "
-            f"(history={len(history)}, confirmed={stats['confirmed']})"
+            f"| demo {demo_statuses} | history={len(history)} confirmed={stats['confirmed']}"
         )
         return 0
     finally:

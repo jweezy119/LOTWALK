@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
+from typing import Callable
 
 from playwright.sync_api import sync_playwright
 
@@ -25,6 +26,7 @@ from .models import (
     CAPTCHA,
     DRY_RUN,
     NAV_ERROR,
+    NO_FORM,
     NO_INVENTORY,
     NO_VEHICLE,
     SUCCESS,
@@ -36,13 +38,31 @@ from .webhook import deliver
 log = logging.getLogger("lotwalk")
 
 
-def run_batch(urls: list[str], cfg: Config) -> list[InquiryResult]:
+_RETRYABLE = {NO_INVENTORY, NO_VEHICLE, NO_FORM, NAV_ERROR}
+
+
+def run_batch(
+    urls: list[str],
+    cfg: Config,
+    on_result: Callable[[InquiryResult, int, int], None] | None = None,
+) -> list[InquiryResult]:
     results: list[InquiryResult] = []
     with sync_playwright() as playwright:
         browser = launch(playwright, cfg)
         try:
-            for url in urls:
+            for index, url in enumerate(urls):
                 result = run_one(browser, url, cfg)
+                # Retry only failures that happened before any inquiry was
+                # attempted: retrying after a submit could duplicate a lead.
+                attempts = 0
+                while (
+                    attempts < cfg.retries
+                    and result.status in _RETRYABLE
+                    and result.stage("inquiry") is None
+                ):
+                    attempts += 1
+                    log.info("retrying %s after %s", url, result.status)
+                    result = run_one(browser, url, cfg)
                 deliver(result, cfg)
                 if result.webhook_status:
                     log.info(
@@ -51,6 +71,11 @@ def run_batch(urls: list[str], cfg: Config) -> list[InquiryResult]:
                         result.webhook_error,
                     )
                 results.append(result)
+                if on_result:
+                    try:
+                        on_result(result, index, len(urls))
+                    except Exception:  # noqa: BLE001 - progress is best effort
+                        log.debug("progress callback failed", exc_info=True)
         finally:
             browser.close()
     return results

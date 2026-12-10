@@ -21,6 +21,8 @@ class Config:
     # Behaviour
     dry_run: bool = False
     max_attempts: int = 3
+    retries: int = 1
+    block_ads: bool = True
     screenshot_dir: Path = Path("runs")
     keep_html: bool = False
     webhook_url: str = ""
