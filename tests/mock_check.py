@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from lotwalk.config import Config  # noqa: E402
+from lotwalk.demo_site import LEADS, start  # noqa: E402
 from lotwalk.models import CAPTCHA, SUBMIT_FAILED, SUCCESS  # noqa: E402
 from lotwalk.runner import run_batch  # noqa: E402
-from lotwalk.demo_site import LEADS, start  # noqa: E402
 
 logging.basicConfig(level=logging.WARNING)
 
@@ -61,7 +61,7 @@ def main() -> int:
             results = run_batch(urls, cfg)
 
         failures = 0
-        for (variant, expected), result in zip(EXPECTED, results):
+        for (variant, expected), result in zip(EXPECTED, results, strict=True):
             ok = result.status in expected
             vehicle = result.stage("vehicle")
             expected_path = EXPECTED_VEHICLE_PATH.get(variant)

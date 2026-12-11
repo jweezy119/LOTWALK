@@ -46,12 +46,49 @@ lotwalk --file urls.txt
 # Machine-readable results + screenshots of failures
 lotwalk --file urls.txt --json results.json
 
+# Self-contained HTML report (embedded screenshots)
+lotwalk --file urls.txt --report report.html
+
 # Open the browser, and only find/fill the form (do not submit)
 lotwalk --headed --dry-run https://www.example-dealer.com
 ```
 
 `--dry-run` stops before the submit click and reports whether a fillable
 inquiry form was found. It is the safe way to try the tool on real sites.
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--file` | – | text file of URLs, one per line (`#` comments allowed) |
+| `--json PATH` | – | write full per-URL results as JSON |
+| `--report PATH` | – | write a self-contained HTML report |
+| `--headed` | headless | show the browser window |
+| `--dry-run` | off | locate and fill the form, but do not submit |
+| `--timeout SECONDS` | 45 | per-action timeout |
+| `--retries N` | 1 | retry a URL if it fails before the inquiry stage |
+| `--no-block-ads` | off | load ads/trackers instead of blocking them |
+| `--screenshot-dir DIR` | `runs` | failure artifacts directory |
+| `--no-trace` | off | do not record a Playwright trace on failure |
+| `--no-html` | off | do not save page HTML on failure |
+| `--email`, `--phone`, `--name` | test values | override the test lead data |
+| `--webhook URL` | – | POST confirmed leads as JSON to a CRM webhook |
+| `--quiet` | off | suppress progress logging |
+
+Every failed URL writes a screenshot, the page HTML, a Playwright trace and
+(when the browser emitted any) a console/network log into `runs/<timestamp>/`.
+Open a trace with `playwright show-trace runs/.../trace.zip`.
+
+Test lead defaults: `Test Lead`, `testlead@example.com`, `3125550100`,
+ZIP `60601`, state `IL`.
+
+### Exit codes and statuses
+
+`0` when every URL succeeded (or every URL was form-ready in `--dry-run`),
+`1` otherwise, `2` for bad usage.
+
+Final statuses: `SUCCESS`, `DRY_RUN`, `NO_INVENTORY_LINK`, `NO_VEHICLE`,
+`NO_INQUIRY_FORM`, `SUBMIT_FAILED`, `CAPTCHA_BLOCKED`, `NAVIGATION_ERROR`.
 
 ## Web UI (optional)
 
@@ -64,6 +101,8 @@ Paste one or more dealership URLs, optionally tick **Dry run**, and watch the
 job's log and per-URL result cards update live. Jobs run one at a time in the
 background; the page polls for progress. Use `--host`/`--port` to change where
 it listens.
+
+![LOTWALK web UI](docs/screenshot.png)
 
 **Try demo** starts three built-in mock dealerships (including a shadow-DOM
 site) and runs them end to end, so the product can be shown without network
@@ -98,40 +137,6 @@ docker run --rm -p 8000:8000 -v lotwalk-data:/data lotwalk
 # http://127.0.0.1:8000
 ```
 
-### Options
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--file` | – | text file of URLs, one per line (`#` comments allowed) |
-| `--json PATH` | – | write full per-URL results as JSON |
-| `--report PATH` | – | write a self-contained HTML report |
-| `--headed` | headless | show the browser window |
-| `--dry-run` | off | locate and fill the form, but do not submit |
-| `--timeout SECONDS` | 45 | per-action timeout |
-| `--retries N` | 1 | retry a URL if it fails before the inquiry stage |
-| `--no-block-ads` | off | load ads/trackers instead of blocking them |
-| `--screenshot-dir DIR` | `runs` | failure artifacts directory |
-| `--no-trace` | off | do not record a Playwright trace on failure |
-| `--no-html` | off | do not save page HTML on failure |
-| `--email`, `--phone`, `--name` | test values | override the test lead data |
-| `--webhook URL` | – | POST confirmed leads as JSON to a CRM webhook |
-| `--quiet` | off | suppress progress logging |
-
-Every failed URL writes a screenshot, the page HTML, a Playwright trace and
-(when the browser emitted any) a console/network log into `runs/<timestamp>/`.
-Open a trace with `playwright show-trace runs/.../trace.zip`.
-
-Test lead defaults: `Test Lead`, `testlead@example.com`, `3125550100`,
-ZIP `60601`, state `IL`.
-
-### Exit codes and statuses
-
-`0` when every URL succeeded (or every URL was form-ready in `--dry-run`),
-`1` otherwise, `2` for bad usage.
-
-Final statuses: `SUCCESS`, `DRY_RUN`, `NO_INVENTORY_LINK`, `NO_VEHICLE`,
-`NO_INQUIRY_FORM`, `SUBMIT_FAILED`, `CAPTCHA_BLOCKED`, `NAVIGATION_ERROR`.
-
 ## How it works
 
 No site-specific configuration. Each stage is a scored, multi-signal search:
@@ -164,6 +169,14 @@ Intermediate pages and modals are handled with cookie-banner dismissal,
 new-tab adoption, retries, and stable element markers (scanned elements are
 tagged with temporary attributes so clicks/fills don't race DOM mutations).
 
+## Development
+
+```bash
+pip install -e ".[ui,dev]"
+ruff check .
+python -m unittest discover -s tests -p "test_*.py"
+```
+
 ## Verification
 
 ### Unit tests (28)
@@ -173,8 +186,8 @@ python -m unittest discover -s tests -p "test_*.py"
 ```
 
 Cover link scoring, field classification, confirmation/error/CAPTCHA
-detection, same-site checks, submit-button scoring, and SQLite job/result
-storage with aggregate stats.
+detection, same-site checks, submit-button scoring, SQLite job/result storage
+with aggregate stats, and HTML report generation.
 
 ### End-to-end against a local multi-variant dealership
 
@@ -202,8 +215,8 @@ history and stats):
 python tests/web_check.py
 ```
 
-The full suite also runs in GitHub Actions on every push
-(`.github/workflows/ci.yml`).
+The full suite (lint, unit, mock and web checks) runs in GitHub Actions on every
+push (`.github/workflows/ci.yml`).
 
 ### Real dealership homepages (dry run)
 
@@ -270,7 +283,9 @@ tests/
 docs/
   DESIGN.md       architecture, tradeoffs, verification and demo script
   SITE_MATRIX.md  real dealership sweep results and failure classes
+  screenshot.png  web UI screenshot used by this README
 .github/workflows/
-  ci.yml          unit + mock + web checks on every push
+  ci.yml          lint + unit + mock + web checks on every push
 Dockerfile        optional container image for the UI
+LICENSE           MIT
 ```

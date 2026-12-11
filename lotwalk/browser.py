@@ -11,11 +11,9 @@ from urllib.parse import urljoin, urlparse
 
 from playwright.sync_api import (
     BrowserContext,
-    Frame,
     Page,
-    TimeoutError as PlaywrightTimeout,
-    sync_playwright,
 )
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from .config import Config
 from .heuristics import same_site

@@ -7,7 +7,7 @@ import html
 import time
 from pathlib import Path
 
-from .models import DRY_RUN, InquiryResult, SUCCESS
+from .models import DRY_RUN, SUCCESS, InquiryResult
 
 _STATUS = {
     "SUCCESS": ("Confirmed", "ok", "The dealership site confirmed the test inquiry."),

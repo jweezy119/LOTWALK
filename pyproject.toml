@@ -5,17 +5,49 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lotwalk"
 version = "1.0.0"
-description = "LOTWALK - deterministic dealership new-vehicle inquiry submission tool"
+description = "Dealership lead-capture smoke tests: deterministic browser automation that submits and verifies vehicle inquiry forms"
 readme = "README.md"
 requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Syed Jawad Hussain"}]
+keywords = ["dealership", "bdc", "lead-capture", "playwright", "automation", "qa"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = ["playwright>=1.40"]
 
 [project.optional-dependencies]
 ui = ["fastapi>=0.110", "uvicorn>=0.29"]
+dev = ["ruff>=0.6"]
 
 [project.scripts]
 lotwalk = "lotwalk.cli:main"
 lotwalk-web = "lotwalk.web:main"
 
+[project.urls]
+Repository = "https://github.com/jweezy119/LOTWALK"
+Issues = "https://github.com/jweezy119/LOTWALK/issues"
+
 [tool.setuptools]
 packages = ["lotwalk"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+lotwalk = ["web/index.html"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]

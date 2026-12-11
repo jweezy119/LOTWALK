@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 from playwright.sync_api import sync_playwright
 

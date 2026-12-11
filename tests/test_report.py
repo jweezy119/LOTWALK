@@ -1,6 +1,6 @@
 import unittest
 
-from lotwalk.models import InquiryResult, Stage, SUCCESS
+from lotwalk.models import SUCCESS, InquiryResult, Stage
 from lotwalk.report import build_report
 
 

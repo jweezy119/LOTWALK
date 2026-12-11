@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
 import urllib.request
 from pathlib import Path
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -19,8 +19,8 @@ os.environ.setdefault("LOTWALK_DB", str(Path(tempfile.mkdtemp()) / "lotwalk-test
 
 import uvicorn  # noqa: E402
 
-from lotwalk.web import app  # noqa: E402
 from lotwalk.demo_site import start  # noqa: E402
+from lotwalk.web import app  # noqa: E402
 
 
 def main() -> int:

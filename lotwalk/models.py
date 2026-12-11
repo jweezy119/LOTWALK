@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-
 # Terminal status for one homepage URL.
 SUCCESS = "SUCCESS"
 DRY_RUN = "DRY_RUN"
