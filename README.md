@@ -115,6 +115,12 @@ Runs are stored in SQLite (`lotwalk.db` by default, override with
 click a past run to reload its results. An optional **CRM webhook** field sends
 confirmed leads to a URL when the run finishes.
 
+The **Metrics dashboard** at `/admin` aggregates everything stored so far:
+confirmed rate, average/p90 duration, outcome breakdown, stage funnel,
+failure classes, a 14-day activity chart, per-site history and automatically
+generated insights (for example, which stage is the bottleneck or which sites
+have never confirmed). It is the feedback loop for making the search smarter.
+
 The UI is a small local FastAPI app (`lotwalk/web.py` plus
 `lotwalk/web/index.html`). It cannot be hosted on GitHub Pages: the automation
 needs Python and a headless browser on the server, and Pages only serves static
@@ -179,7 +185,7 @@ python -m unittest discover -s tests -p "test_*.py"
 
 ## Verification
 
-### Unit tests (28)
+### Unit tests (29)
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py"
@@ -187,7 +193,7 @@ python -m unittest discover -s tests -p "test_*.py"
 
 Cover link scoring, field classification, confirmation/error/CAPTCHA
 detection, same-site checks, submit-button scoring, SQLite job/result storage
-with aggregate stats, and HTML report generation.
+with aggregate metrics, and HTML report generation.
 
 ### End-to-end against a local multi-variant dealership
 
@@ -209,7 +215,7 @@ webhook received exactly the confirmed submissions.
 
 The web UI has its own end-to-end check (starts the mock dealer and uvicorn,
 creates a job, runs the three-site demo, polls both to completion, then checks
-history and stats):
+history, stats, the metrics dashboard and the HTML report endpoint):
 
 ```bash
 python tests/web_check.py
@@ -271,7 +277,8 @@ lotwalk/
   store.py        SQLite run history and aggregate stats
   demo_site.py    eight-variant local dealership website + mock CRM endpoint
   web.py          optional FastAPI backend for the local web UI
-  web/index.html  single-page frontend (no build step, no external deps)
+  web/index.html  runner frontend (no build step, no external deps)
+  web/admin.html  metrics dashboard frontend
   config.py       runtime configuration and test lead data
   models.py       result/status types
 tests/

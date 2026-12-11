@@ -28,6 +28,7 @@ from .store import Store
 
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_HTML = BASE_DIR / "web" / "index.html"
+ADMIN_HTML = BASE_DIR / "web" / "admin.html"
 RUNS_DIR = Path.cwd() / "runs"
 
 app = FastAPI(title="LOTWALK", version="1.0.0")
@@ -246,6 +247,11 @@ def index() -> str:
     return INDEX_HTML.read_text(encoding="utf-8")
 
 
+@app.get("/admin", response_class=HTMLResponse)
+def admin() -> str:
+    return ADMIN_HTML.read_text(encoding="utf-8")
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True}
@@ -315,6 +321,11 @@ def job_report(job_id: str) -> str:
 @app.get("/api/stats")
 def stats() -> dict:
     return STORE.stats()
+
+
+@app.get("/api/metrics")
+def metrics() -> dict:
+    return STORE.metrics()
 
 
 RUNS_DIR.mkdir(parents=True, exist_ok=True)

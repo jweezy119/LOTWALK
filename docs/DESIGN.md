@@ -128,6 +128,14 @@ results(id, job_id -> jobs.id, homepage, status, payload, created_at)
 `/api/history` returns recent runs with success counts; `/api/stats` aggregates
 results by status. Opening a historical run loads its stored results.
 
+The metrics dashboard (`/admin`, `/api/metrics`) aggregates stored results:
+outcome counts, stage funnel, per-site history, failure classes, a daily trend
+and p50/p90 durations. It also emits deterministic insights (bot challenges,
+the vehicle-stage bottleneck, sites that never confirm). This is the substrate
+for adaptive hints: successful inventory URLs, vehicle URL patterns and form
+triggers can be recorded per host and re-used as small scoring boosts on later
+runs.
+
 ## CRM webhook
 
 `--webhook URL` (or the UI field) POSTs confirmed leads as JSON:
@@ -153,9 +161,10 @@ end to end.
 
 ## Verification
 
-1. **Unit tests** (`tests/test_heuristics.py`, `tests/test_store.py`): scoring,
-   field classification, confirmation/error/CAPTCHA detection, SQLite CRUD and
-   aggregates.
+1. **Unit tests** (`tests/test_heuristics.py`, `tests/test_store.py`,
+   `tests/test_report.py`): scoring, field classification,
+   confirmation/error/CAPTCHA detection, SQLite CRUD and dashboard metrics,
+   HTML report generation.
 2. **Mock dealership** (`lotwalk/demo_site.py`): eight deliberately different
    sites - plain POST form, JS modal + toast, iframe form, cookie banner +
    generic inventory + New tab + consent, CAPTCHA, no inventory link, hover-only

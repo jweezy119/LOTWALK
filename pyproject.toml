@@ -42,7 +42,7 @@ packages = ["lotwalk"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-lotwalk = ["web/index.html"]
+lotwalk = ["web/index.html", "web/admin.html"]
 
 [tool.ruff]
 line-length = 110

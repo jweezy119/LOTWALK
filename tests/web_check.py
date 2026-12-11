@@ -78,6 +78,14 @@ def main() -> int:
         demo_statuses = [item["status"] for item in demo_state["results"]]
         assert all(status == "SUCCESS" for status in demo_statuses), f"demo results: {demo_statuses}"
 
+        status, body = request("/admin")
+        assert status == 200 and b"Metrics dashboard" in body, "admin page failed"
+        _, body = request("/api/metrics")
+        metrics = json.loads(body)
+        assert metrics["totals"]["runs"] >= 4, f"unexpected metrics: {metrics['totals']}"
+        assert metrics["funnel"][0]["count"] >= 4, "homepage funnel is wrong"
+        assert metrics["sites"], "metrics has no per-site history"
+
         _, body = request("/api/history")
         history = json.loads(body)["jobs"]
         assert any(job["id"] == job_id for job in history), "job missing from history"

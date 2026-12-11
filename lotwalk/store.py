@@ -11,8 +11,11 @@ import json
 import os
 import sqlite3
 import time
+from collections import Counter
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 DEFAULT_DB = Path(os.environ.get("LOTWALK_DB", Path.cwd() / "lotwalk.db"))
 
@@ -182,4 +185,218 @@ class Store:
             "by_status": by_status,
             "confirmed": confirmed,
             "confirmed_rate": round(confirmed / total_results, 3) if total_results else 0.0,
+        }
+
+    # -- analytics -------------------------------------------------------
+    def metrics(self, limit: int = 1000) -> dict:
+        """Aggregate stored results for the admin dashboard."""
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT payload, created_at FROM results ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+
+        results: list[dict] = []
+        for row in rows:
+            try:
+                payload = json.loads(row["payload"])
+            except (TypeError, json.JSONDecodeError):
+                continue
+            payload["_created_at"] = row["created_at"]
+            results.append(payload)
+
+        total = len(results)
+        statuses = Counter(str(item.get("status") or "UNKNOWN") for item in results)
+        confirmed = statuses.get("SUCCESS", 0)
+        durations = sorted(
+            float(item.get("duration_s") or 0)
+            for item in results
+            if item.get("duration_s")
+        )
+
+        def rate(part: int, whole: int) -> float:
+            return round(part / whole * 100, 1) if whole else 0.0
+
+        def percentile(values: list[float], fraction: float) -> float:
+            if not values:
+                return 0.0
+            index = min(len(values) - 1, max(0, round((len(values) - 1) * fraction)))
+            return round(values[index], 1)
+
+        # Stage funnel: how many runs got through each stage.
+        funnel = []
+        for stage in ("homepage", "inventory", "vehicle", "inquiry"):
+            passed = sum(
+                1
+                for item in results
+                if any(
+                    s.get("name") == stage and s.get("ok")
+                    for s in item.get("stages") or []
+                )
+            )
+            funnel.append({"stage": stage, "count": passed, "rate": rate(passed, total)})
+
+        # Per-site history (rows are newest first).
+        sites: dict[str, dict] = {}
+        for item in results:
+            host = urlparse(item.get("homepage") or "").hostname or "unknown"
+            host = host.removeprefix("www.")
+            site = sites.setdefault(
+                host,
+                {
+                    "host": host,
+                    "runs": 0,
+                    "confirmed": 0,
+                    "durations": [],
+                    "statuses": Counter(),
+                    "last_status": "",
+                    "last_seen": 0.0,
+                },
+            )
+            site["runs"] += 1
+            status = str(item.get("status") or "UNKNOWN")
+            site["statuses"][status] += 1
+            if status == "SUCCESS":
+                site["confirmed"] += 1
+            if item.get("duration_s"):
+                site["durations"].append(float(item["duration_s"]))
+            if not site["last_status"]:
+                site["last_status"] = status
+                site["last_seen"] = item["_created_at"]
+
+        site_list = []
+        for site in sites.values():
+            site_list.append(
+                {
+                    "host": site["host"],
+                    "runs": site["runs"],
+                    "confirmed": site["confirmed"],
+                    "rate": rate(site["confirmed"], site["runs"]),
+                    "last_status": site["last_status"],
+                    "last_seen": site["last_seen"],
+                    "avg_duration": round(
+                        sum(site["durations"]) / len(site["durations"]), 1
+                    )
+                    if site["durations"]
+                    else 0.0,
+                    "statuses": dict(site["statuses"]),
+                }
+            )
+        site_list.sort(key=lambda item: (-item["runs"], item["host"]))
+
+        failures = [
+            {
+                "status": status,
+                "count": count,
+                "share": rate(count, total),
+            }
+            for status, count in statuses.most_common()
+            if status not in {"SUCCESS", "DRY_RUN"}
+        ]
+
+        # Daily trend for the last 14 days that have data.
+        trend: dict[str, dict] = {}
+        for item in results:
+            day = datetime.fromtimestamp(
+                item["_created_at"], tz=timezone.utc
+            ).strftime("%Y-%m-%d")
+            bucket = trend.setdefault(day, {"date": day, "runs": 0, "confirmed": 0})
+            bucket["runs"] += 1
+            if item.get("status") == "SUCCESS":
+                bucket["confirmed"] += 1
+        trend_list = sorted(trend.values(), key=lambda item: item["date"])[-14:]
+
+        # Deterministic, explainable recommendations.
+        insights: list[dict] = []
+        if not total:
+            insights.append(
+                {
+                    "tone": "info",
+                    "text": "No runs stored yet. Run the demo or a batch, then reload this page.",
+                }
+            )
+        else:
+            captcha = statuses.get("CAPTCHA_BLOCKED", 0)
+            if captcha and rate(captcha, total) >= 15:
+                insights.append(
+                    {
+                        "tone": "warn",
+                        "text": f"{captcha} of {total} runs ({rate(captcha, total)}%) were blocked by bot protection. "
+                        "Prefer headed runs, a warmed browser profile, or dealer-authorized testing.",
+                    }
+                )
+            if failures:
+                top = failures[0]
+                if top["share"] >= 25:
+                    insights.append(
+                        {
+                            "tone": "warn",
+                            "text": f"Largest failure class: {top['status']} ({top['count']} runs, {top['share']}%). "
+                            "Check its stored traces and HTML before tuning heuristics.",
+                        }
+                    )
+            inventory, vehicle = funnel[1], funnel[2]
+            if inventory["count"] and vehicle["rate"] < inventory["rate"] * 0.8:
+                insights.append(
+                    {
+                        "tone": "warn",
+                        "text": f"Vehicle discovery is the bottleneck: {inventory['rate']}% reach inventory "
+                        f"but only {vehicle['rate']}% reach a vehicle. Inventory-card parsing is the next lever.",
+                    }
+                )
+            stuck = [site for site in site_list if site["runs"] >= 2 and site["confirmed"] == 0]
+            if stuck:
+                hosts = ", ".join(site["host"] for site in stuck[:4])
+                insights.append(
+                    {
+                        "tone": "warn",
+                        "text": f"{len(stuck)} site(s) have never confirmed after multiple runs ({hosts}). "
+                        "Their last artifacts are the best starting point.",
+                    }
+                )
+            if confirmed == total:
+                insights.append(
+                    {
+                        "tone": "good",
+                        "text": "Every stored run was confirmed. The current heuristics are matching this workload.",
+                    }
+                )
+            elif rate(confirmed, total) >= 70:
+                insights.append(
+                    {
+                        "tone": "good",
+                        "text": f"{rate(confirmed, total)}% of stored runs were confirmed - above the 70% evaluation bar.",
+                    }
+                )
+            if durations:
+                insights.append(
+                    {
+                        "tone": "info",
+                        "text": f"Run duration: median {percentile(durations, 0.5)}s, p90 {percentile(durations, 0.9)}s. "
+                        "Long tails usually mean JS-heavy inventory pages or bot interstitials.",
+                    }
+                )
+
+        return {
+            "generated_at": time.time(),
+            "totals": {
+                "runs": total,
+                "confirmed": confirmed,
+                "confirmed_rate": rate(confirmed, total),
+                "form_ready": statuses.get("DRY_RUN", 0),
+                "failed": total - confirmed - statuses.get("DRY_RUN", 0),
+                "sites": len(site_list),
+                "avg_duration": round(sum(durations) / len(durations), 1) if durations else 0.0,
+                "median_duration": percentile(durations, 0.5),
+                "p90_duration": percentile(durations, 0.9),
+            },
+            "by_status": [
+                {"status": status, "count": count, "share": rate(count, total)}
+                for status, count in statuses.most_common()
+            ],
+            "funnel": funnel,
+            "sites": site_list,
+            "failures": failures,
+            "trend": trend_list,
+            "insights": insights,
         }

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOTWALK - metrics dashboard</title>
+<style>
+  :root {
+    --bg: #f2f5f8; --panel: #fff; --ink: #15202b; --muted: #5f6f7e; --line: #dce3ea;
+    --accent: #0f62fe; --green: #0a7a2f; --green-bg: #e7f6ec; --red: #b3261e;
+    --red-bg: #fdecea; --amber: #8a5a00; --amber-bg: #fff4d6; --blue-bg: #e8f0ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { background: #101820; color: #fff; padding: 18px 28px;
+           display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 3px; }
+  header span { color: #9fb0c0; font-size: 13px; }
+  header a { margin-left: auto; color: #9fb0c0; text-decoration: none; font-size: 13px; }
+  header a:hover { color: #fff; }
+  main { max-width: 1240px; margin: 24px auto; padding: 0 20px 48px; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+  @media (max-width: 860px) { .cards { grid-template-columns: 1fr 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card .k { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .8px; }
+  .card .v { font-size: 27px; font-weight: 750; margin-top: 3px; }
+  .card .s { color: var(--muted); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 940px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .panel h2 { margin: 0 0 14px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 92px; gap: 9px; align-items: center;
+             font-size: 12.5px; margin: 7px 0; }
+  .bar-label { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { background: #edf1f5; border-radius: 999px; height: 9px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--muted); }
+  .bar-fill.ok { background: var(--green); }
+  .bar-fill.info { background: var(--accent); }
+  .bar-fill.warn { background: #c98a00; }
+  .bar-fill.fail { background: var(--red); }
+  .bar-value { color: var(--muted); font: 11.5px var(--mono); text-align: right; }
+  .insights { display: flex; flex-direction: column; gap: 8px; }
+  .insight { border-left: 4px solid var(--muted); background: #f8fafb; border-radius: 7px;
+             padding: 9px 12px; font-size: 13px; }
+  .insight.good { border-left-color: var(--green); background: var(--green-bg); }
+  .insight.warn { border-left-color: #c98a00; background: var(--amber-bg); }
+  .insight.info { border-left-color: var(--accent); background: var(--blue-bg); }
+  .trend { width: 100%; height: auto; }
+  .trend-total { fill: #cfd9e4; }
+  .trend-conf { fill: var(--green); }
+  .trend-label { fill: var(--muted); font-size: 9px; }
+  .legend { display: flex; gap: 14px; color: var(--muted); font-size: 11.5px; margin-top: 6px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+  .dot.total { background: #cfd9e4; }
+  .dot.conf { background: var(--green); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+  td.host { font-weight: 650; }
+  td.num { font: 12px var(--mono); }
+  .pill { font-size: 10.5px; font-weight: 800; letter-spacing: .4px; padding: 2px 8px;
+          border-radius: 5px; background: #eef2f6; text-transform: uppercase; white-space: nowrap; }
+  .pill.ok { background: var(--green-bg); color: var(--green); }
+  .pill.info { background: var(--blue-bg); color: var(--accent); }
+  .pill.warn { background: var(--amber-bg); color: var(--amber); }
+  .pill.fail { background: var(--red-bg); color: var(--red); }
+  .rate { display: flex; align-items: center; gap: 7px; }
+  .rate .bar-track { width: 70px; height: 7px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 10px 0; }
+  .muted { color: var(--muted); }
+  .error-banner { background: var(--red-bg); color: var(--red); border-radius: 9px;
+                  padding: 10px 14px; margin-bottom: 16px; display: none; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LOTWALK</h1>
+  <span>Metrics dashboard - outcomes, funnel and per-site history</span>
+  <a href="/">← Back to runner</a>
+</header>
+<main>
+  <div id="error" class="error-banner"></div>
+
+  <div class="cards">
+    <div class="card"><div class="k">Runs analyzed</div><div class="v" id="m-runs">–</div><div class="s" id="m-sites">–</div></div>
+    <div class="card"><div class="k">Confirmed rate</div><div class="v" id="m-rate">–</div><div class="s" id="m-confirmed">–</div></div>
+    <div class="card"><div class="k">Average duration</div><div class="v" id="m-avg">–</div><div class="s" id="m-p90">–</div></div>
+    <div class="card"><div class="k">Failure classes</div><div class="v" id="m-fails">–</div><div class="s">distinct non-success outcomes</div></div>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Outcomes</h2>
+      <div id="statuses"></div>
+    </section>
+    <section class="panel">
+      <h2>Insights</h2>
+      <div id="insights" class="insights"></div>
+    </section>
+    <section class="panel">
+      <h2>Stage funnel</h2>
+      <div id="funnel"></div>
+      <p class="meta">Share of stored runs that completed each stage successfully.</p>
+    </section>
+    <section class="panel">
+      <h2>Activity (last 14 days)</h2>
+      <div id="trend"></div>
+      <div class="legend"><span><span class="dot total"></span>runs</span><span><span class="dot conf"></span>confirmed</span></div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:18px">
+    <h2>Per-site history</h2>
+    <div id="sites"></div>
+  </section>
+  <p class="meta" id="generated"></p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const REFRESH_MS = 10000;
+
+const STATUS = {
+  SUCCESS: ["Confirmed", "ok"],
+  DRY_RUN: ["Form ready", "info"],
+  CAPTCHA_BLOCKED: ["Blocked by CAPTCHA", "warn"],
+  NO_INVENTORY_LINK: ["No inventory link", "fail"],
+  NO_VEHICLE: ["No vehicle", "fail"],
+  NO_INQUIRY_FORM: ["No inquiry form", "fail"],
+  SUBMIT_FAILED: ["Submit failed", "fail"],
+  NAVIGATION_ERROR: ["Could not load", "fail"],
+};
+const STAGES = {
+  homepage: "Homepage", inventory: "New-vehicle inventory",
+  vehicle: "Vehicle details", inquiry: "Inquiry form",
+};
+
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[ch]));
+
+const statusMeta = (status) => STATUS[status] || [String(status || "Unknown"), "fail"];
+
+function bar(label, count, share, tone) {
+  const width = Math.max(share > 0 ? 2 : 0, share);
+  return "<div class='bar-row'>" +
+    "<span class='bar-label' title='" + escapeHtml(label) + "'>" + escapeHtml(label) + "</span>" +
+    "<div class='bar-track'><div class='bar-fill " + tone + "' style='width:" + width + "%'></div></div>" +
+    "<span class='bar-value'>" + count + " · " + share + "%</span>" +
+  "</div>";
+}
+
+function render(data) {
+  const totals = data.totals || {};
+  $("m-runs").textContent = totals.runs ?? 0;
+  $("m-sites").textContent = (totals.sites ?? 0) + " unique site(s)";
+  $("m-rate").textContent = (totals.confirmed_rate ?? 0) + "%";
+  $("m-confirmed").textContent = (totals.confirmed ?? 0) + " confirmed · " + (totals.form_ready ?? 0) + " form-ready";
+  $("m-avg").textContent = (totals.avg_duration ?? 0) + "s";
+  $("m-p90").textContent = "median " + (totals.median_duration ?? 0) + "s · p90 " + (totals.p90_duration ?? 0) + "s";
+  $("m-fails").textContent = (data.failures || []).length;
+
+  $("statuses").innerHTML = (data.by_status || []).length
+    ? data.by_status.map((row) => bar(statusMeta(row.status)[0], row.count, row.share, statusMeta(row.status)[1])).join("")
+    : "<div class='empty'>No outcomes stored yet.</div>";
+
+  $("funnel").innerHTML = (data.funnel || []).map((row) =>
+    bar(STAGES[row.stage] || row.stage, row.count, row.rate, row.stage === "inquiry" ? "ok" : "info")
+  ).join("");
+
+  $("insights").innerHTML = (data.insights || []).length
+    ? data.insights.map((item) =>
+        "<div class='insight " + escapeHtml(item.tone || "info") + "'>" + escapeHtml(item.text) + "</div>"
+      ).join("")
+    : "<div class='empty'>No insights yet.</div>";
+
+  $("trend").innerHTML = trendChart(data.trend || []);
+  renderSites(data.sites || []);
+  $("generated").textContent = "Updated " + new Date((data.generated_at || Date.now() / 1000) * 1000).toLocaleString() +
+    " · auto-refreshes every " + (REFRESH_MS / 1000) + "s";
+}
+
+function trendChart(trend) {
+  if (!trend.length) return "<div class='empty'>No activity yet.</div>";
+  const width = 560, height = 160, pad = 26;
+  const max = Math.max(...trend.map((t) => t.runs), 1);
+  const slot = (width - pad * 2) / trend.length;
+  const bars = trend.map((t, i) => {
+    const x = pad + i * slot;
+    const totalH = (height - pad * 2) * (t.runs / max);
+    const confH = t.runs ? totalH * (t.confirmed / t.runs) : 0;
+    const barWidth = Math.max(3, slot - 8);
+    return "<rect class='trend-total' x='" + (x + 4) + "' y='" + (height - pad - totalH) +
+      "' width='" + barWidth + "' height='" + totalH + "' rx='2'></rect>" +
+      "<rect class='trend-conf' x='" + (x + 4) + "' y='" + (height - pad - confH) +
+      "' width='" + barWidth + "' height='" + confH + "' rx='2'></rect>" +
+      "<text class='trend-label' x='" + (x + slot / 2) + "' y='" + (height - 8) +
+      "' text-anchor='middle'>" + escapeHtml(t.date.slice(5)) + "</text>";
+  }).join("");
+  return "<svg class='trend' viewBox='0 0 " + width + " " + height + "' role='img' aria-label='Runs per day'>" + bars + "</svg>";
+}
+
+function renderSites(sites) {
+  if (!sites.length) { $("sites").innerHTML = "<div class='empty'>No sites yet.</div>"; return; }
+  const rows = sites.map((site) => {
+    const [label, tone] = statusMeta(site.last_status);
+    return "<tr>" +
+      "<td class='host'>" + escapeHtml(site.host) + "</td>" +
+      "<td class='num'>" + site.runs + "</td>" +
+      "<td class='num'>" + site.confirmed + "</td>" +
+      "<td><div class='rate'><div class='bar-track'><div class='bar-fill " +
+        (site.rate >= 70 ? "ok" : site.rate > 0 ? "warn" : "fail") +
+        "' style='width:" + Math.max(site.rate > 0 ? 3 : 0, site.rate) + "%'></div></div>" +
+        "<span class='num'>" + site.rate + "%</span></div></td>" +
+      "<td><span class='pill " + tone + "'>" + escapeHtml(label) + "</span></td>" +
+      "<td class='num'>" + site.avg_duration + "s</td>" +
+      "<td class='muted'>" + new Date(site.last_seen * 1000).toLocaleString() + "</td>" +
+    "</tr>";
+  }).join("");
+  $("sites").innerHTML = "<table><thead><tr><th>Site</th><th>Runs</th><th>Confirmed</th><th>Rate</th>" +
+    "<th>Last status</th><th>Avg time</th><th>Last seen</th></tr></thead><tbody>" + rows + "</tbody></table>";
+}
+
+async function load() {
+  try {
+    const response = await fetch("/api/metrics");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    render(await response.json());
+    $("error").style.display = "none";
+  } catch (error) {
+    const banner = $("error");
+    banner.textContent = "Could not load metrics: " + (error.message || error);
+    banner.style.display = "block";
+  }
+}
+
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>

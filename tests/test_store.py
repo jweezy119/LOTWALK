@@ -68,6 +68,57 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(stored["status"], "error")
         self.assertEqual(stored["error"], "boom")
 
+    def test_metrics_aggregates(self):
+        self.store.upsert_job(self._job())
+        self.store.add_results(
+            "job-1",
+            [
+                {
+                    "homepage": "https://a.example/",
+                    "status": "SUCCESS",
+                    "duration_s": 10.0,
+                    "stages": [
+                        {"name": "homepage", "ok": True},
+                        {"name": "inventory", "ok": True},
+                        {"name": "vehicle", "ok": True},
+                        {"name": "inquiry", "ok": True},
+                    ],
+                },
+                {
+                    "homepage": "https://a.example/",
+                    "status": "NO_VEHICLE",
+                    "duration_s": 20.0,
+                    "stages": [
+                        {"name": "homepage", "ok": True},
+                        {"name": "inventory", "ok": True},
+                        {"name": "vehicle", "ok": False},
+                    ],
+                },
+                {
+                    "homepage": "https://b.example/",
+                    "status": "CAPTCHA_BLOCKED",
+                    "duration_s": 30.0,
+                    "stages": [{"name": "homepage", "ok": True}],
+                },
+            ],
+        )
+
+        metrics = self.store.metrics()
+        self.assertEqual(metrics["totals"]["runs"], 3)
+        self.assertEqual(metrics["totals"]["confirmed"], 1)
+        self.assertEqual(metrics["totals"]["sites"], 2)
+        self.assertEqual(metrics["funnel"][0]["count"], 3)
+        self.assertEqual(metrics["funnel"][2]["count"], 1)
+        self.assertEqual(
+            {failure["status"] for failure in metrics["failures"]},
+            {"NO_VEHICLE", "CAPTCHA_BLOCKED"},
+        )
+        sites = {site["host"]: site for site in metrics["sites"]}
+        self.assertEqual(sites["a.example"]["runs"], 2)
+        self.assertEqual(sites["a.example"]["confirmed"], 1)
+        self.assertEqual(sites["a.example"]["rate"], 50.0)
+        self.assertTrue(metrics["insights"])
+
 
 if __name__ == "__main__":
     unittest.main()
