@@ -359,7 +359,7 @@ def _click_descendant(button: Button, page: Page) -> bool:
     return False
 
 
-def _advance_step(page: Page) -> bool:
+def _advance_step(page: Page, cfg: Config) -> bool:
     """Click through an intermediate CTA step (e.g. choose option -> Continue)."""
     buttons = [
         button
@@ -371,8 +371,11 @@ def _advance_step(page: Page) -> bool:
     if not buttons:
         return False
 
+    # The step may require some fields before Continue becomes usable.
+    step_fields = _choose_form(discover_fields(page))
+
     # Multi-step lead flows often ask a radio question first.
-    radios = [item for item in discover_fields(page) if item.type == "radio" and item.visible]
+    radios = [item for item in step_fields if item.type == "radio" and item.visible]
     if radios:
         chosen = None
         for item in radios:
@@ -393,6 +396,8 @@ def _advance_step(page: Page) -> bool:
                     locator.check(timeout=3000)
             except Exception:
                 pass
+
+    fill_required_leftovers(step_fields, cfg)
 
     log.info("advancing intermediate step via %r", (buttons[0].text or buttons[0].aria)[:60])
     _click_button(buttons[0], page)
@@ -449,6 +454,8 @@ def _value_for(kind: str, cfg: Config) -> str:
         "last_name": cfg.last_name,
         "full_name": cfg.full_name,
         "zip": cfg.zip_code,
+        "address": cfg.address,
+        "city": cfg.city,
         "message": cfg.message,
     }.get(kind, "")
 
@@ -457,7 +464,7 @@ def fill_inquiry_fields(fields: list[Field], cfg: Config) -> list[str]:
     filled: list[str] = []
     used: set[str] = set()
     for item in fields:
-        if item.kind in {"email", "phone", "first_name", "last_name", "full_name", "zip", "message", "state"}:
+        if item.kind in {"email", "phone", "first_name", "last_name", "full_name", "zip", "address", "city", "message", "state"}:
             if item.kind in used and item.kind != "message":
                 continue
             if item.tag == "select":
@@ -613,7 +620,7 @@ def submit_inquiry(
 
     steps = 0
     seen_triggers: set[tuple[str, int, str]] = set()
-    while not _has_email(fields) and steps < 4:
+    while not _has_email(fields) and steps < 6:
         trigger = _find_trigger(page)
         if trigger:
             signature = (trigger.text, trigger.index, trigger.aria)
@@ -622,8 +629,18 @@ def submit_inquiry(
             else:
                 seen_triggers.add(signature)
                 log.info("opening inquiry form via %r", trigger.text[:60])
+                before_pages = len(page.context.pages)
                 _click_button(trigger, page)
                 page.wait_for_timeout(600)
+                # Some CTAs open the form in a new tab/window.
+                if len(page.context.pages) > before_pages:
+                    page = page.context.pages[-1]
+                    try:
+                        page.wait_for_load_state("domcontentloaded", timeout=cfg.nav_timeout_ms)
+                    except Exception:
+                        pass
+                    settle(page)
+                    dismiss_overlays(page, escape=False)
                 fields = _wait_for_email_fields(page, 5)
                 if not _has_email(fields):
                     log.debug("retrying trigger click on inner text element")
@@ -633,7 +650,7 @@ def submit_inquiry(
                     dismiss_overlays(page, escape=False)
                 steps += 1
                 continue
-        if not _advance_step(page):
+        if not _advance_step(page, cfg):
             break
         fields = _wait_for_email_fields(page)
         steps += 1
@@ -646,6 +663,10 @@ def submit_inquiry(
     log.info("filled fields: %s", ", ".join(filled) or "none")
     if "email" not in filled:
         return page, NO_FORM, "", "email field could not be filled"
+
+    # Satisfy required controls we did not classify (fresh scan, so already
+    # filled values are not overwritten with generic ones).
+    fill_required_leftovers(_choose_form(discover_fields(page)), cfg)
 
     if prepare_only:
         return page, DRY_RUN, f"form ready, filled: {', '.join(filled)}", ""

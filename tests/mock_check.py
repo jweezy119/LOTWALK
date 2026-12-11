@@ -26,6 +26,7 @@ EXPECTED = [
     ("v6", {SUCCESS}),
     ("v7", {SUCCESS}),
     ("v8", {SUCCESS}),
+    ("v9", {SUCCESS}),
 ]
 
 # Guard against a variant "passing" through the wrong route.
@@ -37,6 +38,7 @@ EXPECTED_VEHICLE_PATH = {
     "v6": "/v6/vehicle/601",
     "v7": "/v7/vehicle/701",
     "v8": "/v8/vehicle/801",
+    "v9": "/v9/vehicle/901",
 }
 EXPECTED_INVENTORY_DETAIL = {
     "v2": "followed inventory link",

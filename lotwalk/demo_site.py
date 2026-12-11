@@ -109,6 +109,11 @@ HOME = {
         """<header><nav><a href="/v8/inventory">New Inventory</a></nav></header>
         <main><h1>Mock Motors</h1></main>""",
     ),
+    "v9": _page(
+        "Mock Motors - Challenge",
+        """<header><nav><a href="/v9/new-inventory">New Inventory</a></nav></header>
+        <main><h1>Mock Motors</h1></main>""",
+    ),
 }
 
 
@@ -185,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in {"/", ""}:
             return self._send(_page("Mock Dealer Index", "<h1>Mock dealer test server</h1>"))
-        for brand in ("v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"):
+        for brand in ("v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"):
             if path == f"/{brand}/" or path == f"/{brand}":
                 return self._send(HOME[brand])
 
@@ -393,6 +398,23 @@ class Handler(BaseHTTPRequestHandler):
                 )
             )
 
+        if path == "/v9/new-inventory":
+            if (query.get("cleared") or [""])[0] == "1":
+                return self._send(_inventory("v9", [(901, "2026 Ford Bronco Sport", "30,000")]))
+            return self._send(
+                _page(
+                    "Just a moment...",
+                    """<main><h1>Checking your browser before accessing</h1>
+                    <p>This process is automatic. Your browser will redirect shortly.</p>
+                    <script>setTimeout(() => { location.href = '/v9/new-inventory?cleared=1'; }, 1200);</script>
+                    </main>""",
+                )
+            )
+        if path == "/v9/vehicle/901":
+            return self._send(_vdp("v9", "2026 Ford Bronco Sport", _plain_form("v9")))
+        if path == "/v9/thank-you":
+            return self._send(_page("Thank You", "<main><h1>Thank you! We received your inquiry.</h1></main>"))
+
         return self._send(_page("Not Found", "<main><h1>404 Not Found</h1></main>"), status=404)
 
     # -- POST ------------------------------------------------------------
@@ -407,7 +429,7 @@ class Handler(BaseHTTPRequestHandler):
                 lead = {"raw": body.decode("utf-8", "replace")}
             LEADS.append(lead)
             return self._send_json({"id": f"CRM-{len(LEADS)}", "ok": True}, status=201)
-        if path in {"/v1/inquiry", "/v4/inquiry", "/v6/inquiry", "/v7/inquiry"}:
+        if path in {"/v1/inquiry", "/v4/inquiry", "/v6/inquiry", "/v7/inquiry", "/v9/inquiry"}:
             brand = path.split("/")[1]
             return self._redirect(f"/{brand}/thank-you")
         if path in {"/v2/inquiry", "/v3/inquiry", "/v8/inquiry"}:

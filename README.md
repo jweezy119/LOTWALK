@@ -66,6 +66,7 @@ inquiry form was found. It is the safe way to try the tool on real sites.
 | `--headed` | headless | show the browser window |
 | `--dry-run` | off | locate and fill the form, but do not submit |
 | `--timeout SECONDS` | 45 | per-action timeout |
+| `--challenge-wait SECONDS` | 20 | how long to wait for a bot challenge to clear |
 | `--retries N` | 1 | retry a URL if it fails before the inquiry stage |
 | `--no-block-ads` | off | load ads/trackers instead of blocking them |
 | `--screenshot-dir DIR` | `runs` | failure artifacts directory |
@@ -201,14 +202,14 @@ with aggregate metrics, and HTML report generation.
 python tests/mock_check.py
 ```
 
-`lotwalk/demo_site.py` serves eight deliberately different fake dealerships:
+`lotwalk/demo_site.py` serves nine deliberately different fake dealerships:
 server-rendered form → thank-you page; JS navigation + modal + toast; form in
 an iframe; cookie banner + new-tab nav + generic inventory + New tab +
 first/last name + state select + required consent; a CAPTCHA site; a site with
-no inventory link; a hover-hidden inventory link; and a shadow-DOM inventory
-card + inquiry form.
+no inventory link; a hover-hidden inventory link; a shadow-DOM inventory
+card + inquiry form; and a bot-challenge page that clears after a redirect.
 
-Result: **7/7 submissions confirmed** on the variants that are meant to work;
+Result: **8/8 submissions confirmed** on the variants that are meant to work;
 the CAPTCHA variant is correctly reported as `CAPTCHA_BLOCKED` (expected). The
 same run posts confirmed leads to the mock CRM endpoint and asserts that the
 webhook received exactly the confirmed submissions.
@@ -275,7 +276,7 @@ lotwalk/
   report.py       self-contained HTML report
   webhook.py      optional CRM lead delivery
   store.py        SQLite run history and aggregate stats
-  demo_site.py    eight-variant local dealership website + mock CRM endpoint
+  demo_site.py    nine-variant local dealership website + mock CRM endpoint
   web.py          optional FastAPI backend for the local web UI
   web/index.html  runner frontend (no build step, no external deps)
   web/admin.html  metrics dashboard frontend

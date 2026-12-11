@@ -57,10 +57,11 @@ Cloudflare/Akamai-style bot protection.
 | Class | Example | Handling |
 | --- | --- | --- |
 | Parked / unrelated domain | bochauto.com | Detected and reported as no inventory |
-| Bot challenge | hawkauto.com | Waits 15s, then reports `CAPTCHA_BLOCKED` |
+| Bot challenge | hawkauto.com | Waits up to 20s (one reload), then reports `CAPTCHA_BLOCKED` |
 | Listing page mistaken for a VDP | nalleycars.com (fixed) | Many specific vehicle links now disqualify a details page |
 | No inquiry form on the VDP | claycooley.com | Reported as `NO_INQUIRY_FORM`; only payment/test-drive widgets exist |
 | Multi-step CTA | koons.com | Follows up to four intermediate steps |
 | Iframe form | mock v3 | Searches every frame |
 | Shadow-DOM form | mock v8 | Traverses open shadow roots |
+| Challenge that clears | mock v9 | Waits through the interstitial and continues |
 | Late-rendered inventory | hawkford.com | Waits up to 8s for visible vehicle cards |

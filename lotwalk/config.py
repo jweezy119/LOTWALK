@@ -12,6 +12,7 @@ class Config:
     headless: bool = True
     timeout_ms: int = 45_000
     nav_timeout_ms: int = 30_000
+    challenge_wait_ms: int = 20_000
     slow_mo_ms: int = 0
     user_agent: str = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -37,6 +38,7 @@ class Config:
     zip_code: str = "60601"
     state: str = "IL"
     city: str = "Chicago"
+    address: str = "123 Test Street"
     message: str = (
         "This is a test inquiry submitted by an automated evaluation tool. "
         "Please disregard this message."

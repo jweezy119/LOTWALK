@@ -101,7 +101,7 @@ def safe_goto(page: Page, url: str, cfg: Config, wait: str = "domcontentloaded")
     try:
         page.goto(url, wait_until=wait, timeout=cfg.nav_timeout_ms)
         settle(page)
-        wait_for_challenge(page)
+        wait_for_challenge(page, cfg.challenge_wait_ms)
         return True
     except PlaywrightTimeout:
         log.debug("goto timeout: %s", url)
@@ -111,16 +111,18 @@ def safe_goto(page: Page, url: str, cfg: Config, wait: str = "domcontentloaded")
         return False
 
 
-def wait_for_challenge(page: Page, timeout_ms: int = 15_000) -> bool:
+def wait_for_challenge(page: Page, timeout_ms: int = 20_000) -> bool:
     """If a bot interstitial is showing, give the browser time to clear it.
 
-    This does not try to defeat the challenge; it simply waits for the normal
-    browser flow to complete and reports whether the page became usable.
+    This does not try to defeat the challenge; it waits for the normal browser
+    flow, reloads once, and reports whether the page became usable.
     """
     if not is_bot_challenge(page):
         return True
     log.info("bot challenge detected; waiting up to %ds", timeout_ms // 1000)
-    deadline = time.monotonic() + timeout_ms / 1000
+    started = time.monotonic()
+    deadline = started + timeout_ms / 1000
+    reloaded = False
     while time.monotonic() < deadline:
         try:
             page.wait_for_timeout(1000)
@@ -128,6 +130,16 @@ def wait_for_challenge(page: Page, timeout_ms: int = 15_000) -> bool:
                 settle(page)
                 log.info("bot challenge cleared")
                 return True
+            if not reloaded and time.monotonic() - started >= timeout_ms / 2000:
+                reloaded = True
+                log.info("reloading challenge page once")
+                try:
+                    page.reload(
+                        wait_until="domcontentloaded",
+                        timeout=min(20_000, timeout_ms),
+                    )
+                except Exception:
+                    pass
         except Exception:
             return False
     return False
@@ -179,13 +191,13 @@ def activate_anchor(page: Page, anchor: Anchor, cfg: Config) -> Page:
         try:
             new_page.wait_for_load_state("domcontentloaded", timeout=cfg.nav_timeout_ms)
             settle(new_page)
-            wait_for_challenge(new_page)
+            wait_for_challenge(new_page, cfg.challenge_wait_ms)
         except Exception:
             pass
         log.debug("anchor opened new tab: %s", new_page.url)
         return new_page
     settle(page)
-    wait_for_challenge(page)
+    wait_for_challenge(page, cfg.challenge_wait_ms)
     return page
 
 
@@ -339,10 +351,17 @@ def is_parked(page: Page) -> bool:
 _CHALLENGE_PATTERNS = [
     r"just a moment",
     r"checking your browser",
+    r"checking if the site connection is secure",
     r"verify you are human",
     r"enable javascript and cookies to continue",
     r"attention required",
     r"cf[-_]chl",
+    r"cf-browser-verification",
+    r"press (?:and|&) hold",
+    r"ddos protection by",
+    r"px-captcha",
+    r"datadome",
+    r"access to this page has been denied",
 ]
 
 

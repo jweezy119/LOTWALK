@@ -47,7 +47,7 @@ batch continues and the result records which stage failed and why.
   a submit are never retried, to avoid duplicate leads.
 - Scanned elements get temporary markers so clicks and fills survive DOM
   re-renders.
-- Bot interstitials are waited out for up to 15 seconds, then reported.
+- Bot interstitials are waited out for up to 20 seconds (with one reload), then reported.
 - Inventory cards that render late are waited for, and visible links are
   preferred over hidden footer/cross-sell links.
 - Every failed URL keeps a screenshot, the page HTML, a Playwright trace and a
@@ -165,10 +165,11 @@ end to end.
    `tests/test_report.py`): scoring, field classification,
    confirmation/error/CAPTCHA detection, SQLite CRUD and dashboard metrics,
    HTML report generation.
-2. **Mock dealership** (`lotwalk/demo_site.py`): eight deliberately different
+2. **Mock dealership** (`lotwalk/demo_site.py`): nine deliberately different
    sites - plain POST form, JS modal + toast, iframe form, cookie banner +
    generic inventory + New tab + consent, CAPTCHA, no inventory link, hover-only
-   inventory link, and shadow-DOM card + form. `tests/mock_check.py` asserts
+   inventory link, shadow-DOM card + form, and a bot-challenge page that clears
+after a redirect. `tests/mock_check.py` asserts
    the right outcome for each and that the CRM webhook receives exactly the
    confirmed leads.
 3. **Web UI** (`tests/web_check.py`): starts the mock dealer and uvicorn,

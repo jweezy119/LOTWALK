@@ -215,6 +215,10 @@ def classify_field(
         return "phone"
     if "zip" in descriptor or "postal" in descriptor:
         return "zip"
+    if "address" in descriptor or "street" in descriptor:
+        return "address"
+    if re.search(r"\bcity\b|\btown\b", descriptor):
+        return "city"
     if "first" in descriptor and "name" in descriptor:
         return "first_name"
     if re.search(r"\b(last|sur|family)\b", descriptor) and "name" in descriptor:

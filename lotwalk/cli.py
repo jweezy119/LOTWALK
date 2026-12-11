@@ -30,6 +30,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dry-run", action="store_true", help="Stop before submitting the form")
     parser.add_argument("--timeout", type=int, default=45, help="Per-action timeout in seconds")
     parser.add_argument(
+        "--challenge-wait",
+        type=int,
+        default=20,
+        help="Seconds to wait for a bot challenge to clear (default 20)",
+    )
+    parser.add_argument(
         "--retries",
         type=int,
         default=1,
@@ -122,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         headless=not args.headed,
         timeout_ms=args.timeout * 1000,
         nav_timeout_ms=min(args.timeout * 1000, 45_000),
+        challenge_wait_ms=max(0, args.challenge_wait) * 1000,
         dry_run=args.dry_run,
         retries=max(0, args.retries),
         block_ads=not args.no_block_ads,
