@@ -297,3 +297,21 @@ docs/
 Dockerfile        optional container image for the UI
 LICENSE           MIT
 ```
+
+## Future vision (bonus)
+
+The core deliverable is the CLI, and it stays dependency-free: the dashboard is
+an optional extra (`pip install -e ".[ui]"`), not something the automation
+needs. While building the JSON output and run history I saw how valuable that
+failure data becomes at scale - a dealer group running hundreds of stores
+needs to see which sites fail, at which stage, and whether things are getting
+better. The local FastAPI + SQLite dashboard (`lotwalk-web`, `/admin`) is a
+working prototype of that idea: outcome breakdown, stage funnel, failure
+classes, per-site history and generated insights. I kept it as an add-on
+rather than the main deliverable so the CLI remains the thing you can run with
+no UI dependencies.
+
+This is a prototype, not a claim that the search is already self-improving.
+The next step would be adaptive hints - remembering a successful inventory URL
+or form trigger per host and reusing it as a small, auditable scoring boost.
+
